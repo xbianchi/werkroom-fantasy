@@ -13,8 +13,8 @@ import {
 import { exportTrackRecordPng, buildTextSummary } from './export.js';
 
 const STORAGE_KEYS = {
-  CATALOG: 'wf_queen_catalog_v4',
-  STATE: 'wf_season_state_v4',
+  CATALOG: 'wf_queen_catalog_v5',
+  STATE: 'wf_season_state_v5',
   PRESETS: 'wf_cast_presets_v1'
 };
 
@@ -107,6 +107,47 @@ function renderAvatar(queen, sizeClass = '', ringClass = '') {
   return `<div class="queen-avatar ${sizeClass} ${ringClass}">${initials}</div>`;
 }
 
+function renderPerformerSilhouette(queen) {
+  const arch = getPerformerArchetype(queen);
+  const animClass = arch.kind === 'dance' ? 'sil-dance' : arch.kind === 'comedy' ? 'sil-comedy' : 'sil-vocal';
+  return `
+    <div class="sil-figure-box">
+      <svg class="sil-svg ${animClass}" viewBox="0 0 80 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Head + Wig silhouette -->
+        <circle cx="40" cy="18" r="10" fill="#180510" stroke="#ffd426" stroke-width="2" />
+        <path d="M27 17C27 8 53 8 53 17C56 23 54 30 49 32H31C26 30 24 23 27 17Z" fill="#180510" />
+        <!-- Torso & Gown/Bodysuit -->
+        <path d="M32 33H48L53 56H27L32 33Z" fill="#180510" stroke="#ff2a85" stroke-width="1.8" />
+        <!-- Arms (dynamic pose by style) -->
+        ${
+          arch.kind === 'dance'
+            ? `<path d="M32 36L14 22M48 36L67 20" stroke="#180510" stroke-width="5" stroke-linecap="round" />`
+            : arch.kind === 'comedy'
+              ? `<path d="M32 36L16 48M48 36L65 24" stroke="#180510" stroke-width="5" stroke-linecap="round" />`
+              : `<path d="M32 36L18 46M48 36L60 16" stroke="#180510" stroke-width="5" stroke-linecap="round" />`
+        }
+        <!-- Legs (split / kick / stance) -->
+        ${
+          arch.kind === 'dance'
+            ? `<path d="M34 56L10 84M46 56L70 84" stroke="#180510" stroke-width="5.5" stroke-linecap="round" />`
+            : `<path d="M34 56L26 86M46 56L54 86" stroke="#180510" stroke-width="5.5" stroke-linecap="round" />`
+        }
+      </svg>
+      <span class="perf-move-tag">${arch.label}</span>
+    </div>
+  `;
+}
+
+function renderChallengeBanner(epNum, challengeName, subText = '') {
+  return `
+    <div class="stage-challenge-banner anim-pop">
+      <span class="stage-ep-label">EPISODE ${epNum} · CHALLENGE</span>
+      <div class="stage-main-title">${challengeName}</div>
+      ${subText ? `<span class="stage-sub-pill">${subText}</span>` : ''}
+    </div>
+  `;
+}
+
 async function loadCatalog() {
   const saved = localStorage.getItem(STORAGE_KEYS.CATALOG);
   if (saved) {
@@ -184,7 +225,7 @@ function renderRosterScreen() {
           ${renderAvatar(q, 'small')}
           <div>
             <strong>${q.name}</strong>
-            <div class="muted" style="font-size:0.78rem;">${q.franchise || 'Custom'} · ${q.image || 'No image'}</div>
+            <div class="muted" style="font-size:0.76rem;">${q.franchise || 'Custom'} · ${q.image || 'No image'}</div>
             <div class="mini-stats-line">${preview}</div>
           </div>
         </div>
@@ -435,6 +476,7 @@ function buildEpisodePlan() {
   }
 
   const miniPool = state.config.miniChallenges ? drawSeasonMiniChallenges(selectedChallenges.length) : [];
+  const manualOrHybrid = state.config.judgingMode === 'manual' || state.config.judgingMode === 'hybrid';
 
   const steps = [];
   selectedChallenges.forEach((ch, idx) => {
@@ -443,6 +485,12 @@ function buildEpisodePlan() {
     steps.push({ type: 'intro', episode: epNum, challenge: ch, miniTitle, miniWinnerId: null });
     steps.push({ type: 'tops', episode: epNum, challenge: ch });
     steps.push({ type: 'bottoms', episode: epNum, challenge: ch });
+
+    if (manualOrHybrid) {
+      steps.push({ type: 'pick-winner', episode: epNum, challenge: ch, pickedWinnerId: null });
+      steps.push({ type: 'pick-bottoms', episode: epNum, challenge: ch, pickedBottomIds: [] });
+    }
+
     steps.push({ type: 'outcome', episode: epNum, challenge: ch, evaluated: false });
     if (ELIMINATION_MODES.has(state.mode)) {
       steps.push({ type: 'lipsync', episode: epNum, challenge: ch, evaluated: false });
@@ -481,6 +529,7 @@ function renderStageStep() {
 
   const activeQueens = state.cast.filter((q) => !q.eliminated);
 
+  // 1. EPISODE INTRO + MINI CHALLENGE
   if (step.type === 'intro') {
     let miniBlockHtml = '';
     if (state.config.miniChallenges && step.miniTitle) {
@@ -497,18 +546,14 @@ function renderStageStep() {
       const miniWinner = state.cast.find((q) => q.id === step.miniWinnerId);
       miniBlockHtml = `
         <div class="mini-banner-box anim-pop">
-          <div style="font-size:0.75rem; font-weight:800; color:var(--cyan);">MINI CHALLENGE (0 PTS)</div>
-          <div style="font-weight:800; font-size:1rem; margin:0.2rem 0;">${step.miniTitle}</div>
-          ${miniWinner ? `<div style="font-size:0.86rem; color:var(--gold); font-weight:800;">Mini Challenge Winner: ${miniWinner.name}</div>` : ''}
+          <div style="font-size:0.72rem; font-weight:800; color:var(--cyan);">MINI CHALLENGE (0 PTS)</div>
+          <div style="font-weight:800; font-size:0.98rem; margin:0.2rem 0;">${step.miniTitle}</div>
+          ${miniWinner ? `<div style="font-size:0.84rem; color:var(--gold); font-weight:800;">Mini Challenge Winner: ${miniWinner.name}</div>` : ''}
         </div>`;
     }
 
     container.innerHTML = `
-      <div class="episode-banner-box anim-pop">
-        <div class="ep-tag">${step.episode === 1 && state.config.premiereType === 'split' ? 'Split Premiere' : 'Episode'}</div>
-        <div class="ep-title-card">Episode ${step.episode}</div>
-        <div class="ep-sub-card">${step.challenge.name}</div>
-      </div>
+      ${renderChallengeBanner(step.episode, step.challenge.name, 'Main Challenge')}
       ${miniBlockHtml}
       <div class="stage-queens-row">
         ${activeQueens
@@ -531,6 +576,7 @@ function renderStageStep() {
     return;
   }
 
+  // 2. TOPS / BOTTOMS REVEAL
   if (step.type === 'tops' || step.type === 'bottoms') {
     if (!step.placements) {
       step.placements = evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
@@ -542,23 +588,18 @@ function renderStageStep() {
     });
 
     container.innerHTML = `
-      <div class="episode-banner-box anim-pop">
-        <div class="ep-title-card" style="font-size:1.55rem;">Episode ${step.episode} · ${step.challenge.name}</div>
-      </div>
-      <h2 class="anim-pop" style="font-family:var(--font-display); font-size:2rem; text-shadow:0 2px 6px rgba(0,0,0,0.45);">
-        ${isTops ? 'Top Queens' : 'Bottom Queens'}
-      </h2>
+      ${renderChallengeBanner(step.episode, step.challenge.name, isTops ? 'Top Queens' : 'Bottom Queens')}
       <div class="stage-queens-row">
         ${filteredQueens
           .map(
-            (q, i) => `<div class="stage-queen-slot anim-pop" style="animation-delay:${i * 90}ms;">
+            (q, i) => `<div class="stage-queen-slot anim-pop" style="animation-delay:${i * 80}ms;">
               ${renderAvatar(q, 'large', `${isTops ? 'ring-top anim-pulse' : 'ring-btm anim-btm'}`)}
               <span class="name-pill">${q.name}</span>
             </div>`
           )
           .join('')}
       </div>
-      <button class="btn gold large anim-pop" id="btnNextStep">${isTops ? 'Reveal Bottom Queens &rarr;' : 'Judge Challenge &rarr;'}</button>
+      <button class="btn gold large anim-pop" id="btnNextStep">${isTops ? 'Reveal Bottom Queens &rarr;' : 'Proceed to Judging &rarr;'}</button>
     `;
     document.getElementById('btnNextStep').addEventListener('click', () => {
       state.stepIndex++;
@@ -568,92 +609,146 @@ function renderStageStep() {
     return;
   }
 
-  if (step.type === 'outcome') {
-    const prevStep = state.steps[state.stepIndex - 1];
-    const placements = prevStep && prevStep.placements
-      ? prevStep.placements
-      : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
+  // 3. SEPARATE SCREEN: PICK CHALLENGE WINNER BY CLICKING TOP CIRCLES
+  if (step.type === 'pick-winner') {
+    const topsStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.placements);
+    const placements = topsStep ? topsStep.placements : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
+    const topCandidates = activeQueens.filter((q) => placements[q.id] === 'WIN' || placements[q.id] === 'HIGH');
+    const choices = topCandidates.length > 0 ? topCandidates : activeQueens;
 
-    const topPool = activeQueens.filter((q) => placements[q.id] === 'WIN' || placements[q.id] === 'HIGH');
-    const winnerCandidates = topPool.length > 0 ? topPool : activeQueens;
+    if (!step.pickedWinnerId && choices[0]) {
+      step.pickedWinnerId = choices[0].id;
+    }
 
-    const bottomPool = activeQueens.filter((q) => placements[q.id] === 'BTM' || placements[q.id] === 'LOW');
-    const bottomCandidates = bottomPool.length >= 2 ? bottomPool : activeQueens.filter((q) => q.id !== winnerCandidates[0].id);
-
-    if (!step.evaluated && (state.config.judgingMode === 'manual' || state.config.judgingMode === 'hybrid')) {
-      const defaultWin = winnerCandidates[0] || activeQueens[0];
-      const b1Default = bottomCandidates[0] || activeQueens[activeQueens.length - 1];
-      const b2CandidatesInitial = bottomCandidates.filter((q) => q.id !== b1Default.id);
-      const b2Default = b2CandidatesInitial[0] || activeQueens.find((q) => q.id !== b1Default.id) || b1Default;
-
+    const renderWinnerCircles = () => {
       container.innerHTML = `
-        <div class="episode-banner-box anim-pop">
-          <div class="ep-title-card" style="font-size:1.55rem;">Your Judging Panel — Ep ${step.episode}</div>
+        ${renderChallengeBanner(step.episode, step.challenge.name, 'Step 1/2: Click a Top Queen to Crown Winner')}
+        <div class="stage-queens-row">
+          ${choices
+            .map((q) => {
+              const isSel = step.pickedWinnerId === q.id;
+              return `
+              <button type="button" class="pick-circle-btn anim-pop ${isSel ? 'selected-win' : ''}" data-pick-win="${q.id}">
+                ${renderAvatar(q, 'large', isSel ? 'ring-win' : 'ring-top')}
+                <span class="name-pill">${q.name}</span>
+                <span class="pick-status-tag">${isSel ? 'WINNER (+4)' : 'TOP'}</span>
+              </button>`;
+            })
+            .join('')}
         </div>
-        <div class="manual-box anim-pop">
-          <strong>Choose Winner (from Top Queens) &amp; Bottoms (from Low/Bottom Queens):</strong>
-          <div class="manual-grid">
-            <label>Challenge Winner (Tops only)
-              <select id="pickWinnerSelect">
-                ${winnerCandidates.map((q) => `<option value="${q.id}" ${q.id === defaultWin.id ? 'selected' : ''}>${q.name}</option>`).join('')}
-              </select>
-            </label>
-            <label>Bottom Queen #1
-              <select id="pickBtm1Select" ${state.config.judgingMode === 'hybrid' ? 'disabled' : ''}>
-                ${bottomCandidates.map((q) => `<option value="${q.id}" ${q.id === b1Default.id ? 'selected' : ''}>${q.name}</option>`).join('')}
-              </select>
-            </label>
-            <label>Bottom Queen #2
-              <select id="pickBtm2Select" ${state.config.judgingMode === 'hybrid' ? 'disabled' : ''}>
-                ${b2CandidatesInitial.map((q) => `<option value="${q.id}" ${q.id === b2Default.id ? 'selected' : ''}>${q.name}</option>`).join('')}
-              </select>
-            </label>
-          </div>
-          <div class="center-cta">
-            <button class="btn gold" id="btnConfirmManualOutcome">Confirm Decision &rarr;</button>
-          </div>
-        </div>
+        <button class="btn gold large anim-pop" id="btnConfirmWinnerPick">Next: Choose Bottom Queens &rarr;</button>
       `;
 
-      const b1Select = document.getElementById('pickBtm1Select');
-      const b2Select = document.getElementById('pickBtm2Select');
-      b1Select.addEventListener('change', () => {
-        const chosenB1 = b1Select.value;
-        const opts = bottomCandidates.filter((q) => q.id !== chosenB1);
-        b2Select.innerHTML = opts.map((q) => `<option value="${q.id}">${q.name}</option>`).join('');
+      container.querySelectorAll('[data-pick-win]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          step.pickedWinnerId = btn.dataset.pickWin;
+          saveState();
+          renderWinnerCircles();
+        });
       });
 
-      document.getElementById('btnConfirmManualOutcome').addEventListener('click', () => {
-        const chosenWinId = document.getElementById('pickWinnerSelect').value;
-        const chosenBtm1 = b1Select.value;
-        const chosenBtm2 = b2Select.value;
+      document.getElementById('btnConfirmWinnerPick').addEventListener('click', () => {
+        saveState();
+        state.stepIndex++;
+        renderStageStep();
+      });
+    };
 
+    renderWinnerCircles();
+    return;
+  }
+
+  // 4. SEPARATE SCREEN: PICK BOTTOM QUEENS BY CLICKING LOW/BTM CIRCLES (EXCLUDING WINNER)
+  if (step.type === 'pick-bottoms') {
+    const winnerStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.pickedWinnerId);
+    const winnerId = winnerStep ? winnerStep.pickedWinnerId : null;
+
+    const topsStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.placements);
+    const placements = topsStep ? topsStep.placements : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
+
+    const pool = activeQueens.filter((q) => q.id !== winnerId && (placements[q.id] === 'BTM' || placements[q.id] === 'LOW'));
+    const choices = pool.length >= 2 ? pool : activeQueens.filter((q) => q.id !== winnerId);
+
+    if (!Array.isArray(step.pickedBottomIds) || step.pickedBottomIds.length === 0) {
+      step.pickedBottomIds = choices.slice(0, 2).map((q) => q.id);
+    }
+
+    const renderBottomCircles = () => {
+      container.innerHTML = `
+        ${renderChallengeBanner(step.episode, step.challenge.name, 'Step 2/2: Click 2 Queens for the Bottom')}
+        <div class="stage-queens-row">
+          ${choices
+            .map((q) => {
+              const idx = step.pickedBottomIds.indexOf(q.id);
+              const isSel = idx !== -1;
+              return `
+              <button type="button" class="pick-circle-btn anim-pop ${isSel ? 'selected-btm' : ''}" data-pick-btm="${q.id}">
+                ${renderAvatar(q, 'large', isSel ? 'ring-btm' : '')}
+                <span class="name-pill">${q.name}</span>
+                <span class="pick-status-tag">${isSel ? `BOTTOM #${idx + 1}` : 'CANDIDATE'}</span>
+              </button>`;
+            })
+            .join('')}
+        </div>
+        <button class="btn gold large anim-pop" id="btnConfirmBottomsPick">Apply Episode Results &rarr;</button>
+      `;
+
+      container.querySelectorAll('[data-pick-btm]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const clickedId = btn.dataset.pickBtm;
+          if (step.pickedBottomIds.includes(clickedId)) {
+            if (step.pickedBottomIds.length > 1) {
+              step.pickedBottomIds = step.pickedBottomIds.filter((id) => id !== clickedId);
+            }
+          } else {
+            if (step.pickedBottomIds.length >= 2) step.pickedBottomIds.shift();
+            step.pickedBottomIds.push(clickedId);
+          }
+          saveState();
+          renderBottomCircles();
+        });
+      });
+
+      document.getElementById('btnConfirmBottomsPick').addEventListener('click', () => {
+        const outcomeStep = state.steps.slice(state.stepIndex + 1).find((s) => s.type === 'outcome');
+        if (outcomeStep) {
+          outcomeStep.manualWinnerId = winnerId;
+          outcomeStep.manualBottomIds = [...step.pickedBottomIds];
+        }
+        saveState();
+        state.stepIndex++;
+        renderStageStep();
+      });
+    };
+
+    renderBottomCircles();
+    return;
+  }
+
+  // 5. CHALLENGE WINNER OUTCOME
+  if (step.type === 'outcome') {
+    const topsStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.placements);
+    const placements = topsStep ? { ...topsStep.placements } : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
+
+    if (!step.evaluated) {
+      if (step.manualWinnerId) {
         Object.keys(placements).forEach((qId) => {
           if (placements[qId] === 'WIN') placements[qId] = 'HIGH';
           if (placements[qId] === 'BTM') placements[qId] = 'SAFE';
         });
-        placements[chosenWinId] = 'WIN';
-        placements[chosenBtm1] = 'BTM';
-        if (chosenBtm2 && chosenBtm2 !== chosenBtm1) {
-          placements[chosenBtm2] = 'BTM';
+        placements[step.manualWinnerId] = 'WIN';
+        if (Array.isArray(step.manualBottomIds)) {
+          step.manualBottomIds.forEach((bId) => {
+            if (bId && bId !== step.manualWinnerId) placements[bId] = 'BTM';
+          });
         }
-        step.customBtmIds = [chosenBtm1, chosenBtm2].filter((v, i, arr) => v && arr.indexOf(v) === i);
-        finalizeOutcomeStep(step, activeQueens, placements);
-        renderStageStep();
-      });
-      return;
-    }
-
-    if (!step.evaluated) {
+      }
       finalizeOutcomeStep(step, activeQueens, placements);
     }
 
-    const winnerQueen = activeQueens.find((q) => placements[q.id] === 'WIN') || activeQueens[0];
+    const winnerQueen = activeQueens.find((q) => step.placements[q.id] === 'WIN') || activeQueens[0];
     container.innerHTML = `
-      <div class="episode-banner-box anim-pop">
-        <div class="ep-title-card" style="font-size:1.55rem;">Episode ${step.episode} Results</div>
-      </div>
-      <h2 class="anim-pop" style="font-family:var(--font-display); font-size:2rem; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,0.5);">Challenge Winner (+4 pts)</h2>
+      ${renderChallengeBanner(step.episode, step.challenge.name, 'Challenge Winner (+4 pts)')}
       <div class="stage-queens-row">
         <div class="stage-queen-slot anim-pop">
           ${renderAvatar(winnerQueen, 'large', 'ring-win anim-pulse')}
@@ -671,17 +766,19 @@ function renderStageStep() {
     return;
   }
 
+  // 6. LIP SYNC FOR YOUR LIFE (7s SILHOUETTE PERFORMANCE + CLEAN WINNER / TWIST PANEL)
   if (step.type === 'lipsync') {
-    const outcomeStep = state.steps[state.stepIndex - 1];
+    const outcomeStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.type === 'outcome');
     if (!step.lsPairIds) {
-      const btmCandidates =
-        outcomeStep && outcomeStep.customBtmIds && outcomeStep.customBtmIds.length >= 2
-          ? activeQueens.filter((q) => outcomeStep.customBtmIds.includes(q.id))
-          : activeQueens.filter((q) => outcomeStep && outcomeStep.placements && outcomeStep.placements[q.id] === 'BTM');
+      const btmIds = outcomeStep && Array.isArray(outcomeStep.manualBottomIds) && outcomeStep.manualBottomIds.length >= 2
+        ? outcomeStep.manualBottomIds
+        : activeQueens
+            .filter((q) => outcomeStep && outcomeStep.placements && outcomeStep.placements[q.id] === 'BTM')
+            .map((q) => q.id);
 
-      const pA = btmCandidates[0] || activeQueens[activeQueens.length - 2] || activeQueens[0];
+      const pA = activeQueens.find((q) => q.id === btmIds[0]) || activeQueens[activeQueens.length - 2] || activeQueens[0];
       const pB =
-        btmCandidates.find((q) => q.id !== pA.id) ||
+        activeQueens.find((q) => q.id === btmIds[1] && q.id !== pA.id) ||
         activeQueens.find((q) => q.id !== pA.id) ||
         pA;
       step.lsPairIds = [pA.id, pB.id];
@@ -701,37 +798,33 @@ function renderStageStep() {
     }
 
     if (!step.evaluated && (state.config.judgingMode === 'manual' || state.config.judgingMode === 'hybrid')) {
-      const archA = getPerformerArchetype(qA);
-      const archB = getPerformerArchetype(qB);
+      let selectedLsWinnerId = qA.id;
 
       container.innerHTML = `
-        <div class="episode-banner-box anim-pop">
-          <div class="ep-tag">LIP SYNC FOR YOUR LIFE · 7s SHOWDOWN</div>
-          <div class="ep-title-card" style="font-size:1.55rem;">${qA.name} vs. ${qB.name}</div>
-          <div class="ep-sub-card">Song: "${song.title}" (${song.vibe.toUpperCase()} vibe)</div>
-        </div>
+        ${renderChallengeBanner(step.episode, step.challenge.name, `Lip Sync · "${song.title}" (${song.vibe.toUpperCase()})`)}
         <div class="ls-timer-bar"><div class="ls-timer-fill" id="lsTimerFill"></div></div>
+
+        <div class="sil-stage-wrap anim-pop">
+          ${renderPerformerSilhouette(qA)}
+          ${renderPerformerSilhouette(qB)}
+        </div>
+
         <div class="stage-queens-row">
           <div class="stage-queen-slot anim-pop">
-            <div class="${archA.animClass}">${renderAvatar(qA, 'large', 'ring-top')}</div>
+            ${renderAvatar(qA, '', 'ring-top')}
             <span class="name-pill">${qA.name}</span>
-            <span class="perf-move-tag">${archA.label}</span>
           </div>
           <div class="stage-queen-slot anim-pop">
-            <div class="${archB.animClass}">${renderAvatar(qB, 'large', 'ring-btm')}</div>
+            ${renderAvatar(qB, '', 'ring-btm')}
             <span class="name-pill">${qB.name}</span>
-            <span class="perf-move-tag">${archB.label}</span>
           </div>
         </div>
-        <div class="manual-box anim-pop">
+
+        <div class="clean-decision-panel anim-pop">
           <strong>Who Wins the Lip Sync? (<span id="lsSecondsLeft">7</span>s)</strong>
-          <div class="manual-grid">
-            <label>Lip Sync Winner
-              <select id="lsWinnerSelect">
-                <option value="${qA.id}">${qA.name}</option>
-                <option value="${qB.id}">${qB.name}</option>
-              </select>
-            </label>
+          <div class="ls-pick-row">
+            <button type="button" class="ls-choice-btn active" data-ls-win="${qA.id}">${qA.name}</button>
+            <button type="button" class="ls-choice-btn" data-ls-win="${qB.id}">${qB.name}</button>
           </div>
           ${
             state.config.doubleTwists
@@ -742,10 +835,19 @@ function renderStageStep() {
               : ''
           }
           <div class="center-cta">
-            <button class="btn pink" id="btnConfirmLipSync">Lock In Lip Sync Decision</button>
+            <button class="btn pink" id="btnConfirmLipSync">Confirm Lip Sync</button>
           </div>
         </div>
       `;
+
+      container.querySelectorAll('[data-ls-win]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedLsWinnerId = btn.dataset.lsWin;
+          container.querySelectorAll('[data-ls-win]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.lsWin === selectedLsWinnerId);
+          });
+        });
+      });
 
       let remaining = 7;
       const timerFill = document.getElementById('lsTimerFill');
@@ -770,10 +872,9 @@ function renderStageStep() {
 
       document.getElementById('btnConfirmLipSync').addEventListener('click', () => {
         clearLipSyncTimer();
-        const wId = document.getElementById('lsWinnerSelect').value;
         const dSave = chkSave ? chkSave.checked : false;
         const dElim = chkElim ? chkElim.checked : false;
-        const res = resolveLipSyncOutcome(qA, qB, { winnerId: wId, doubleSave: dSave, doubleElim: dElim, song });
+        const res = resolveLipSyncOutcome(qA, qB, { winnerId: selectedLsWinnerId, doubleSave: dSave, doubleElim: dElim, song });
         applyLipSyncResult(step, qA, qB, res);
         renderStageStep();
       });
@@ -786,11 +887,7 @@ function renderStageStep() {
     }
 
     container.innerHTML = `
-      <div class="episode-banner-box anim-pop">
-        <div class="ep-tag">LIP SYNC RESULT</div>
-        <div class="ep-title-card" style="font-size:1.55rem;">${qA.name} vs. ${qB.name}</div>
-        <div class="ep-sub-card">${step.lsModeLabel} · "${song.title}"</div>
-      </div>
+      ${renderChallengeBanner(step.episode, step.challenge.name, `${step.lsModeLabel} · "${song.title}"`)}
       <div class="stage-queens-row">
         ${step.lsWinner
           ? `<div class="stage-queen-slot anim-pop">
@@ -815,6 +912,7 @@ function renderStageStep() {
     return;
   }
 
+  // 7. FINALE
   if (step.type === 'gauntlet-finale' || step.type === 'standard-finale') {
     if (!step.simulated) {
       step.simulated = true;
@@ -883,15 +981,12 @@ function renderFinalSummary(container) {
   const champion = ranked[0];
 
   container.innerHTML = `
-    <div class="episode-banner-box anim-pop">
-      <div class="ep-tag">GRAND FINALE</div>
-      <div class="ep-title-card">CROWNED WINNER</div>
-    </div>
+    ${renderChallengeBanner('FINALE', 'Crowned Winner', state.config.seasonName)}
     <div class="stage-queens-row">
       ${champion
         ? `<div class="stage-queen-slot anim-pop">
             ${renderAvatar(champion, 'large', 'ring-win anim-pulse')}
-            <span class="name-pill" style="font-size:1.15rem;">${champion.name}</span>
+            <span class="name-pill" style="font-size:1.1rem;">${champion.name}</span>
             <span class="pts-pill">${champion.points || 0} pts</span>
           </div>`
         : ''}

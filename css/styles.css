@@ -1,15 +1,16 @@
 :root {
   --bg-deep: #220518;
-  --card-dark: #2c1406;
-  --card-border: rgba(255, 255, 255, 0.16);
+  --card-dark: #2c0920;
+  --card-border: rgba(255, 255, 255, 0.18);
   --gold: #ffd426;
   --gold-dark: #382200;
   --pink: #ff2a85;
+  --magenta-glow: #c0008a;
   --cyan: #38e8ff;
   --green: #22c55e;
   --red: #ef4444;
   --text-main: #ffffff;
-  --text-muted: #f3d5e6;
+  --text-muted: #f5d8ea;
   --font-display: 'Anton', Impact, sans-serif;
   --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
@@ -31,7 +32,7 @@ body {
 }
 
 @keyframes popIn {
-  0% { opacity: 0; transform: scale(0.88) translateY(10px); }
+  0% { opacity: 0; transform: scale(0.9) translateY(10px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 @keyframes ringPulse {
@@ -44,54 +45,82 @@ body {
   75% { transform: translateX(5px); }
 }
 
-/* SILHOUETTE DANCER / PERFORMER ANIMATIONS (7s LIP SYNC) */
-@keyframes silDanceAcrobat {
-  0% { transform: translate(0, 0) scaleX(1) rotate(0deg); }
-  20% { transform: translate(18px, -18px) scaleX(0.78) rotate(-14deg); }
-  45% { transform: translate(0, 10px) scaleX(1.28) rotate(0deg); }
-  70% { transform: translate(-18px, -20px) scaleX(0.75) rotate(16deg); }
-  100% { transform: translate(0, 0) scaleX(1) rotate(0deg); }
-}
-@keyframes silComedyGags {
-  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
-  22% { transform: translate(-10px, -12px) rotate(-16deg) scale(1.08); }
-  48% { transform: translate(12px, 5px) rotate(15deg) scale(0.96); }
-  74% { transform: translate(-8px, -14px) rotate(-10deg) scale(1.06); }
-  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
-}
-@keyframes silVocalPose {
-  0% { transform: translate(0, 0) scale(1); }
-  35% { transform: translate(0, -14px) scale(1.08) rotate(-4deg); }
-  70% { transform: translate(0, -5px) scale(1.03) rotate(4deg); }
-  100% { transform: translate(0, 0) scale(1); }
+/* FLUID SILHOUETTE DANCER ANIMATIONS */
+@keyframes divaDanceWhip {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+  20% { transform: translate(18px, -10px) rotate(6deg) scale(1.03, 0.98); }
+  45% { transform: translate(-14px, 14px) rotate(-8deg) scale(1.12, 0.88); }
+  72% { transform: translate(16px, -16px) rotate(9deg) scale(1.04, 1.02); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
 }
 
-.anim-pop { animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes divaComedyBounce {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  18% { transform: translate(-14px, -14px) rotate(-11deg) scale(1.08, 0.95); }
+  38% { transform: translate(14px, 6px) rotate(12deg) scale(0.95, 1.07); }
+  62% { transform: translate(-12px, 10px) rotate(-9deg) scale(1.1, 0.92); }
+  82% { transform: translate(12px, -12px) rotate(8deg) scale(1.04, 1.02); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes divaVocalSway {
+  0% { transform: translate(0, 0) rotate(-3deg) scale(1); }
+  35% { transform: translate(10px, -15px) rotate(5deg) scale(1.06); }
+  70% { transform: translate(-10px, -6px) rotate(-6deg) scale(1.02); }
+  100% { transform: translate(0, 0) rotate(-3deg) scale(1); }
+}
+
+@keyframes hairFlow {
+  0%, 100% { transform: rotate(-4deg) scaleY(1); }
+  50% { transform: rotate(7deg) scaleY(1.12); }
+}
+
+.anim-pop { animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-pulse { animation: ringPulse 1s ease-in-out infinite; }
 .anim-btm { animation: btmWobble 0.45s ease-in-out infinite; }
 
 .sil-stage-wrap {
   display: flex;
   justify-content: center;
-  align-items: flex-end;
-  gap: 2.5rem;
-  margin: 0.6rem auto 1rem;
-  min-height: 120px;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin: 0.5rem auto 1rem;
 }
-.sil-figure-box {
+.sil-spotlight-card {
+  width: 210px;
+  background: radial-gradient(circle at 50% 35%, #ff26b9 0%, #8c0664 68%, #36042b 100%);
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  border-radius: 18px;
+  padding: 0.7rem 0.6rem 0.65rem;
+  box-shadow: 0 10px 28px rgba(192, 0, 138, 0.45);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
 }
 .sil-svg {
-  width: 78px;
-  height: 92px;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+  width: 118px;
+  height: 146px;
+  overflow: visible;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65));
 }
-.sil-dance { animation: silDanceAcrobat 0.85s ease-in-out infinite; }
-.sil-comedy { animation: silComedyGags 0.72s ease-in-out infinite; }
-.sil-vocal { animation: silVocalPose 0.9s ease-in-out infinite; }
+.sil-hair-group {
+  transform-origin: 60px 30px;
+  animation: hairFlow 0.65s ease-in-out infinite;
+}
+.sil-dance {
+  transform-origin: 60px 125px;
+  animation: divaDanceWhip 0.88s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+.sil-comedy {
+  transform-origin: 60px 125px;
+  animation: divaComedyBounce 0.76s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+.sil-vocal {
+  transform-origin: 60px 125px;
+  animation: divaVocalSway 0.95s ease-in-out infinite;
+}
 
 /* TOPBAR */
 .topbar {
@@ -243,7 +272,7 @@ body {
 .btn.ghost { background: rgba(22, 4, 15, 0.65); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); }
 .btn.large { font-size: 1.08rem; padding: 0.82rem 2rem; }
 .btn.small { padding: 0.38rem 0.72rem; font-size: 0.78rem; border-radius: 8px; }
-.center-cta { text-align: center; margin-top: 1.25rem; }
+.center-cta { text-align: center; margin-top: 1.15rem; }
 
 .card-box {
   background: rgba(30, 4, 21, 0.92);
@@ -364,7 +393,7 @@ select option { background: #260419; color: #fff; }
 .ring-btm { border-color: var(--red) !important; box-shadow: 0 0 18px rgba(239, 68, 68, 0.9); }
 
 .pick-circle-btn {
-  background: rgba(34, 14, 3, 0.78);
+  background: rgba(28, 8, 22, 0.82);
   border: 2px solid rgba(255, 255, 255, 0.25);
   border-radius: 18px;
   padding: 0.85rem 0.95rem;
@@ -469,7 +498,7 @@ select option { background: #260419; color: #fff; }
 .radio-card strong { display: block; color: #fff; font-size: 0.9rem; margin-bottom: 0.15rem; }
 .radio-card span { font-weight: 400; font-size: 0.78rem; color: var(--text-muted); }
 
-/* EPISODE STAGE (CLEAN POLKA ARENA) */
+/* EPISODE STAGE (VIBRANT POLKA + MAGENTA STAGE) */
 .polka-stage {
   border-radius: 22px;
   padding: 1.4rem;
@@ -490,24 +519,24 @@ select option { background: #260419; color: #fff; }
 }
 .stage-controls { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .stage-pill {
-  background: #2b1404;
+  background: rgba(34, 6, 26, 0.88);
   color: #fff;
   padding: 0.35rem 0.85rem;
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 .stage-challenge-banner {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  background: #2b1404;
-  border: 2px solid rgba(255, 212, 38, 0.65);
+  background: linear-gradient(135deg, #3b082c, #1d0416);
+  border: 2px solid var(--gold);
   border-radius: 16px;
   padding: 0.75rem 1.8rem;
   margin-bottom: 1rem;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
 }
 .stage-ep-label {
   background: var(--pink);
@@ -527,7 +556,8 @@ select option { background: #260419; color: #fff; }
 }
 .stage-sub-pill {
   margin-top: 0.35rem;
-  background: rgba(255, 212, 38, 0.18);
+  background: rgba(255, 42, 133, 0.28);
+  border: 1px solid rgba(255, 212, 38, 0.45);
   color: var(--gold);
   font-size: 0.82rem;
   font-weight: 800;
@@ -536,7 +566,7 @@ select option { background: #260419; color: #fff; }
 }
 
 .mini-banner-box {
-  background: #2b1404;
+  background: linear-gradient(135deg, #3b082c, #1d0416);
   border: 1.5px solid var(--cyan);
   border-radius: 14px;
   padding: 0.75rem 1.25rem;
@@ -548,7 +578,7 @@ select option { background: #260419; color: #fff; }
   justify-content: center;
   flex-wrap: wrap;
   gap: 1.15rem;
-  margin: 0.9rem 0 1.2rem;
+  margin: 0.8rem 0 1.1rem;
 }
 .stage-queen-slot {
   display: flex;
@@ -557,7 +587,8 @@ select option { background: #260419; color: #fff; }
   gap: 0.35rem;
 }
 .stage-queen-slot .name-pill {
-  background: #241003;
+  background: rgba(28, 6, 22, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   padding: 0.24rem 0.68rem;
   border-radius: 8px;
   font-weight: 800;
@@ -572,38 +603,41 @@ select option { background: #260419; color: #fff; }
   font-size: 0.74rem;
 }
 .perf-move-tag {
-  background: var(--pink);
-  color: #fff;
+  background: rgba(20, 3, 16, 0.85);
+  border: 1px solid rgba(255, 212, 38, 0.6);
+  color: var(--gold);
   font-size: 0.7rem;
   font-weight: 800;
-  padding: 0.14rem 0.55rem;
+  padding: 0.16rem 0.6rem;
   border-radius: 999px;
 }
 
 .ls-timer-bar {
-  width: 260px;
-  max-width: 88%;
-  height: 9px;
-  background: rgba(36, 16, 3, 0.7);
+  width: 280px;
+  max-width: 90%;
+  height: 10px;
+  background: rgba(28, 6, 22, 0.75);
   border-radius: 999px;
   margin: 0.35rem auto 0.85rem;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 .ls-timer-fill {
   height: 100%;
   width: 100%;
-  background: linear-gradient(90deg, var(--gold), var(--pink));
+  background: linear-gradient(90deg, var(--pink), var(--gold));
   transition: width 0.25s linear;
 }
 
+/* NEON MAGENTA / GLASS DECISION PANEL */
 .clean-decision-panel {
-  background: #281204;
-  border: 1.5px solid rgba(255, 212, 38, 0.55);
-  border-radius: 16px;
-  padding: 1rem 1.25rem;
+  background: linear-gradient(145deg, rgba(62, 10, 48, 0.94), rgba(26, 4, 21, 0.96));
+  border: 2px solid var(--pink);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  border-radius: 18px;
+  padding: 1.05rem 1.3rem;
   max-width: 660px;
-  margin: 0.85rem auto 0;
+  margin: 0.75rem auto 0;
 }
 .ls-pick-row {
   display: flex;
@@ -613,21 +647,22 @@ select option { background: #260419; color: #fff; }
   margin-top: 0.75rem;
 }
 .ls-choice-btn {
-  background: rgba(255, 255, 255, 0.09);
-  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 42, 133, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.28);
   color: #fff;
-  padding: 0.65rem 1.2rem;
+  padding: 0.65rem 1.25rem;
   border-radius: 12px;
   font-weight: 800;
   font-size: 0.9rem;
   cursor: pointer;
   transition: 0.14s ease;
 }
-.ls-choice-btn:hover { border-color: var(--gold); }
+.ls-choice-btn:hover { border-color: var(--gold); background: rgba(255, 42, 133, 0.32); }
 .ls-choice-btn.active {
   background: var(--gold);
   color: var(--gold-dark);
   border-color: #fff;
+  box-shadow: 0 0 16px rgba(255, 212, 38, 0.6);
 }
 .twist-checks {
   display: flex;
@@ -636,7 +671,7 @@ select option { background: #260419; color: #fff; }
   flex-wrap: wrap;
   margin-top: 0.8rem;
   padding-top: 0.7rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 .twist-check-item {
   flex-direction: row;

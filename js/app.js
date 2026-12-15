@@ -109,28 +109,39 @@ function renderAvatar(queen, sizeClass = '', ringClass = '') {
 
 function renderPerformerSilhouette(queen) {
   const arch = getPerformerArchetype(queen);
-  const animClass = arch.kind === 'dance' ? 'sil-dance' : arch.kind === 'comedy' ? 'sil-comedy' : 'sil-vocal';
+  const bodyAnimClass = arch.kind === 'dance' ? 'sil-dance' : arch.kind === 'comedy' ? 'sil-comedy' : 'sil-vocal';
   return `
-    <div class="sil-figure-box">
-      <svg class="sil-svg ${animClass}" viewBox="0 0 80 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <!-- Head + Wig silhouette -->
-        <circle cx="40" cy="18" r="10" fill="#180510" stroke="#ffd426" stroke-width="2" />
-        <path d="M27 17C27 8 53 8 53 17C56 23 54 30 49 32H31C26 30 24 23 27 17Z" fill="#180510" />
-        <!-- Torso & Gown/Bodysuit -->
-        <path d="M32 33H48L53 56H27L32 33Z" fill="#180510" stroke="#ff2a85" stroke-width="1.8" />
-        <!-- Arms (dynamic pose by style) -->
+    <div class="sil-spotlight-card">
+      <svg class="sil-svg ${bodyAnimClass}" viewBox="0 0 120 146" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Flowing hair strands -->
+        <g class="sil-hair-group">
+          <path d="M56 26C38 14 22 24 14 44C24 38 35 36 44 42C30 44 20 56 18 72C29 62 39 56 48 58" fill="#090207" />
+          <path d="M65 26C84 12 102 22 108 42C96 36 85 36 76 42C90 45 100 57 102 74C91 63 80 57 71 59" fill="#090207" />
+          <path d="M48 24C52 10 68 10 72 24C75 33 70 40 60 40C50 40 45 33 48 24Z" fill="#090207" />
+        </g>
+        <!-- Head & neck -->
+        <circle cx="60" cy="31" r="9.5" fill="#090207" />
+        <path d="M56 39H64L65 47H55L56 39Z" fill="#090207" />
+        <!-- Hourglass torso & fitted silhouette -->
+        <path d="M46 49C53 47 67 47 74 49L70 66C64 71 64 77 72 84L76 98H44L48 84C56 77 56 71 50 66L46 49Z" fill="#090207" />
+        <!-- Expressive arms -->
         ${
           arch.kind === 'dance'
-            ? `<path d="M32 36L14 22M48 36L67 20" stroke="#180510" stroke-width="5" stroke-linecap="round" />`
+            ? `<path d="M47 51C32 45 22 30 16 20" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />
+               <path d="M73 51C86 58 94 74 98 88" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />`
             : arch.kind === 'comedy'
-              ? `<path d="M32 36L16 48M48 36L65 24" stroke="#180510" stroke-width="5" stroke-linecap="round" />`
-              : `<path d="M32 36L18 46M48 36L60 16" stroke="#180510" stroke-width="5" stroke-linecap="round" />`
+              ? `<path d="M47 51C31 58 22 72 18 86" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />
+                 <path d="M73 51C88 42 98 28 104 16" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />`
+              : `<path d="M47 51C34 62 28 74 26 86" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />
+                 <path d="M73 51C86 38 92 22 95 10" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />`
         }
-        <!-- Legs (split / kick / stance) -->
+        <!-- Hip-out / split / heeled legs -->
         ${
           arch.kind === 'dance'
-            ? `<path d="M34 56L10 84M46 56L70 84" stroke="#180510" stroke-width="5.5" stroke-linecap="round" />`
-            : `<path d="M34 56L26 86M46 56L54 86" stroke="#180510" stroke-width="5.5" stroke-linecap="round" />`
+            ? `<path d="M49 98L24 134L14 138" stroke="#090207" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />
+               <path d="M71 98L94 132L106 136" stroke="#090207" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />`
+            : `<path d="M50 98L42 135L32 139" stroke="#090207" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />
+               <path d="M70 98L84 135L96 139" stroke="#090207" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />`
         }
       </svg>
       <span class="perf-move-tag">${arch.label}</span>
@@ -852,11 +863,17 @@ function renderStageStep() {
       let remaining = 7;
       const timerFill = document.getElementById('lsTimerFill');
       const secLabel = document.getElementById('lsSecondsLeft');
+      if (secLabel) secLabel.textContent = String(remaining);
+      if (timerFill) timerFill.style.width = '100%';
+
       lipSyncIntervalId = setInterval(() => {
-        remaining = Math.max(0, remaining - 1);
+        remaining -= 1;
+        if (remaining <= 0) {
+          remaining = 0;
+          clearLipSyncTimer();
+        }
         if (secLabel) secLabel.textContent = String(remaining);
         if (timerFill) timerFill.style.width = `${(remaining / 7) * 100}%`;
-        if (remaining <= 0) clearLipSyncTimer();
       }, 1000);
 
       const chkSave = document.getElementById('chkDoubleSave');

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "bob-the-drag-queen",
+    "name": "Bob the Drag Queen",
+    "franchise": "US S8",
+    "image": "assets/queens/bob-the-drag-queen.jpg",
+    "stats": { "acting": 10, "comedy": 10, "design": 4, "dance": 6, "singing": 7, "lipsync": 9, "talent": 8, "improv": 10 }
+  },
+  {
+    "id": "bianca-del-rio",
+    "name": "Bianca Del Rio",
+    "franchise": "US S6",
+    "image": "assets/queens/bianca-del-rio.jpg",
+    "stats": { "acting": 9, "comedy": 10, "design": 7, "dance": 4, "singing": 5, "lipsync": 6, "talent": 8, "improv": 9 }
+  },
+  {
+    "id": "alaska",
+    "name": "Alaska",
+    "franchise": "US S5 / AS2",
+    "image": "assets/queens/alaska.jpg",
+    "stats": { "acting": 9, "comedy": 9, "design": 7, "dance": 6, "singing": 8, "lipsync": 8, "talent": 9, "improv": 9 }
+  },
+  {
+    "id": "jinkx-monsoon",
+    "name": "Jinkx Monsoon",
+    "franchise": "US S5 / AS7",
+    "image": "assets/queens/jinkx-monsoon.jpg",
+    "stats": { "acting": 10, "comedy": 10, "design": 3, "dance": 5, "singing": 10, "lipsync": 8, "talent": 10, "improv": 10 }
+  },
+  {
+    "id": "la-voix",
+    "name": "La Voix",
+    "franchise": "UK S6",
+    "image": "assets/queens/la-voix.jpg",
+    "stats": { "acting": 9, "comedy": 9, "design": 6, "dance": 6, "singing": 10, "lipsync": 8, "talent": 9, "improv": 9 }
+  },
+  {
+    "id": "trinity-the-tuck",
+    "name": "Trinity the Tuck",
+    "franchise": "US S9 / AS4 / AS7",
+    "image": "assets/queens/trinity-the-tuck.jpg",
+    "stats": { "acting": 8, "comedy": 8, "design": 9, "dance": 8, "singing": 6, "lipsync": 9, "talent": 8, "improv": 8 }
+  },
+  {
+    "id": "bimini-bon-boulash",
+    "name": "Bimini Bon-Boulash",
+    "franchise": "UK S2",
+    "image": "assets/queens/bimini-bon-boulash.jpg",
+    "stats": { "acting": 8, "comedy": 9, "design": 8, "dance": 9, "singing": 8, "lipsync": 8, "talent": 9, "improv": 9 }
+  },
+  {
+    "id": "melissa-bianchini",
+    "name": "Melissa Bianchini",
+    "franchise": "Italia S3",
+    "image": "assets/queens/melissa-bianchini.jpg",
+    "stats": { "acting": 7, "comedy": 7, "design": 9, "dance": 9, "singing": 7, "lipsync": 9, "talent": 9, "improv": 7 }
+  },
+  {
+    "id": "marina-summers",
+    "name": "Marina Summers",
+    "franchise": "Philippines S1 / UKvsTW2",
+    "image": "assets/queens/marina-summers.jpg",
+    "stats": { "acting": 7, "comedy": 6, "design": 8, "dance": 10, "singing": 8, "lipsync": 10, "talent": 10, "improv": 6 }
+  },
+  {
+    "id": "mami-watta",
+    "name": "Mami Watta",
+    "franchise": "France S2",
+    "image": "assets/queens/mami-watta.jpg",
+    "stats": { "acting": 6, "comedy": 6, "design": 8, "dance": 9, "singing": 7, "lipsync": 9, "talent": 8, "improv": 6 }
+  },
+  {
+    "id": "gawdland",
+    "name": "Gawdland",
+    "franchise": "Thailand S3",
+    "image": "assets/queens/gawdland.jpg",
+    "stats": { "acting": 6, "comedy": 5, "design": 8, "dance": 9, "singing": 7, "lipsync": 9, "talent": 8, "improv": 5 }
+  },
+  {
+    "id": "carmen-farala",
+    "name": "Carmen Farala",
+    "franchise": "España S1",
+    "image": "assets/queens/carmen-farala.jpg",
+    "stats": { "acting": 7, "comedy": 6, "design": 10, "dance": 8, "singing": 7, "lipsync": 9, "talent": 9, "improv": 6 }
+  },
+  {
+    "id": "keiona",
+    "name": "Keiona",
+    "franchise": "France S2",
+    "image": "assets/queens/keiona.jpg",
+    "stats": { "acting": 7, "comedy": 6, "design": 8, "dance": 10, "singing": 8, "lipsync": 10, "talent": 9, "improv": 6 }
+  }
+]

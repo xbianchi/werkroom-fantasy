@@ -2,14 +2,14 @@ import {
   CHALLENGE_POOL,
   POINT_MAP,
   evaluateChallengePlacements,
-  pickLipSyncWinner,
+  resolveLipSyncBattle,
   simulateStaggeredFinale
 } from './engine.js';
 import { exportTrackRecordPng, buildTextSummary } from './export.js';
 
 const STORAGE_KEYS = {
-  CATALOG: 'wf_queen_catalog_v1',
-  STATE: 'wf_season_state_v1'
+  CATALOG: 'wf_queen_catalog_v2',
+  STATE: 'wf_season_state_v2'
 };
 
 const STAT_KEYS = ['acting', 'comedy', 'design', 'dance', 'singing', 'lipsync', 'talent', 'improv'];
@@ -21,8 +21,13 @@ const MODE_LABELS = {
   assassin: 'Lip Sync Assassin',
   beaver: 'Golden Beaver',
   nonelim: 'All-Winners Points',
-  lalaparuza: 'Lip Sync LaLaPaRuZa'
+  lalaparuza: 'Lip Sync LaLaPaRuZa',
+  teams: 'Teams / Pairs Mode',
+  smackdown: 'Lip Sync Smackdown',
+  rudemption: 'Rudemption Season'
 };
+
+const ELIMINATION_MODES = new Set(['regular', 'legacy', 'assassin', 'beaver', 'lalaparuza', 'smackdown', 'rudemption']);
 
 let catalog = [];
 let editingSeasonQueenId = null;
@@ -38,13 +43,16 @@ let state = {
     finaleType: 'gauntlet',
     doubleTwists: 'enabled',
     returningQueen: 'enabled',
-    numChallenges: 12
+    numChallenges: 8
   },
-  episodeIndex: 0,
   stepIndex: 0,
   steps: [],
   finished: false
 };
+
+function clampStat(val) {
+  return Math.max(1, Math.min(15, Number(val) || 8));
+}
 
 function getInitials(name = '') {
   return name
@@ -122,7 +130,7 @@ function renderRosterScreen() {
   listEl.innerHTML = filtered
     .map(
       (q) => `
-      <div class="db-item">
+      <div class="db-item anim-pop">
         <div class="db-item-info">
           ${renderAvatar(q, 'small')}
           <div>
@@ -158,7 +166,7 @@ function populateQueenForm(id) {
   document.getElementById('dbQueenFranchise').value = q.franchise || '';
   document.getElementById('dbQueenImage').value = q.image || '';
   STAT_KEYS.forEach((k) => {
-    document.getElementById(`stat-${k}`).value = (q.stats && q.stats[k]) ?? 7;
+    document.getElementById(`stat-${k}`).value = clampStat((q.stats && q.stats[k]) ?? 8);
   });
 }
 
@@ -166,7 +174,7 @@ function resetQueenForm() {
   document.getElementById('addQueenForm').reset();
   document.getElementById('dbQueenId').value = '';
   STAT_KEYS.forEach((k) => {
-    document.getElementById(`stat-${k}`).value = 7;
+    document.getElementById(`stat-${k}`).value = 8;
   });
 }
 
@@ -179,9 +187,9 @@ function renderCastScreen() {
   selectedGrid.innerHTML = state.cast
     .map(
       (q) => `
-      <div class="cast-member-card">
+      <div class="cast-member-card anim-pop">
         <div class="cast-actions-float">
-          <button class="circle-mini-btn" title="Edit season stats" data-edit-season-stats="${q.id}">✎</button>
+          <button class="circle-mini-btn" title="Edit season stats (1-15)" data-edit-season-stats="${q.id}">✎</button>
           <button class="circle-mini-btn" title="Remove from cast" data-remove-cast="${q.id}">×</button>
         </div>
         ${renderAvatar(q, '')}
@@ -202,7 +210,6 @@ function renderCastScreen() {
     btn.addEventListener('click', () => openSeasonStatsModal(btn.dataset.editSeasonStats));
   });
 
-  // Franchise filter
   const filterSelect = document.getElementById('castFranchiseFilter');
   const currentFilter = filterSelect.value;
   const franchises = ['ALL', ...new Set(catalog.map((q) => q.franchise).filter(Boolean))];
@@ -255,11 +262,11 @@ function openSeasonStatsModal(queenId) {
   const queen = state.cast.find((q) => q.id === queenId);
   if (!queen) return;
   editingSeasonQueenId = queenId;
-  document.getElementById('modalQueenTitle').textContent = `Season Stats — ${queen.name}`;
+  document.getElementById('modalQueenTitle').textContent = `Season Stats (1–15) — ${queen.name}`;
   const container = document.getElementById('modalStatsInputs');
   container.innerHTML = STAT_KEYS.map(
     (k) => `<label>${k[0].toUpperCase() + k.slice(1)}
-      <input type="number" id="mstat-${k}" min="1" max="10" value="${(queen.seasonStats && queen.seasonStats[k]) ?? queen.stats[k] ?? 7}" />
+      <input type="number" id="mstat-${k}" min="1" max="15" value="${clampStat((queen.seasonStats && queen.seasonStats[k]) ?? queen.stats[k] ?? 8)}" />
     </label>`
   ).join('');
   document.getElementById('statsModal').classList.remove('hidden');
@@ -269,6 +276,9 @@ function openSeasonStatsModal(queenId) {
 function renderConfigScreen() {
   document.getElementById('configCastCount').textContent = state.cast.length;
   document.getElementById('cfgSeasonName').value = state.config.seasonName;
+  document.querySelectorAll('input[name="judgingMode"]').forEach((r) => {
+    r.checked = r.value === state.config.judgingMode;
+  });
   document.getElementById('cfgPremiereType').value = state.config.premiereType;
   document.getElementById('cfgFinaleType').value = state.config.finaleType;
   document.getElementById('cfgDoubleTwists').value = state.config.doubleTwists;
@@ -284,13 +294,17 @@ function buildEpisodePlan() {
   state.config.finaleType = document.getElementById('cfgFinaleType').value;
   state.config.doubleTwists = document.getElementById('cfgDoubleTwists').value;
   state.config.returningQueen = document.getElementById('cfgReturningQueen').value;
-  state.config.numChallenges = Math.max(3, Math.min(25, Number(document.getElementById('cfgNumChallenges').value) || 12));
+  state.config.numChallenges = Math.max(3, Math.min(25, Number(document.getElementById('cfgNumChallenges').value) || 8));
 
   state.cast.forEach((q) => {
     q.points = 0;
     q.history = [];
     q.eliminated = false;
-    q.seasonStats = { ...(q.seasonStats || q.stats) };
+    const base = q.seasonStats || q.stats || {};
+    q.seasonStats = {};
+    STAT_KEYS.forEach((k) => {
+      q.seasonStats[k] = clampStat(base[k]);
+    });
   });
 
   const shuffled = [...CHALLENGE_POOL].sort(() => Math.random() - 0.5);
@@ -305,6 +319,9 @@ function buildEpisodePlan() {
     steps.push({ type: 'tops', episode: idx + 1, challenge: ch });
     steps.push({ type: 'bottoms', episode: idx + 1, challenge: ch });
     steps.push({ type: 'outcome', episode: idx + 1, challenge: ch, evaluated: false });
+    if (ELIMINATION_MODES.has(state.mode)) {
+      steps.push({ type: 'lipsync', episode: idx + 1, challenge: ch, evaluated: false });
+    }
   });
 
   if (state.config.finaleType === 'gauntlet') {
@@ -322,7 +339,7 @@ function buildEpisodePlan() {
 
 /* ---------------- SUSPENSE STAGE RENDERER ---------------- */
 function renderStageStep() {
-  document.getElementById('stageSeasonBadge').textContent = state.config.seasonName;
+  document.getElementById('stageSeasonBadge').textContent = `${state.config.seasonName} · ${MODE_LABELS[state.mode] || state.mode}`;
   const container = document.getElementById('stageContainer');
   const step = state.steps[state.stepIndex];
 
@@ -335,7 +352,7 @@ function renderStageStep() {
 
   if (step.type === 'intro') {
     container.innerHTML = `
-      <div class="episode-banner-box">
+      <div class="episode-banner-box anim-pop">
         <div class="ep-tag">${step.episode === 1 && state.config.premiereType === 'split' ? 'Split Premiere' : 'Episode'}</div>
         <div class="ep-title-card">Episode ${step.episode}</div>
         <div class="ep-sub-card">${step.challenge.name}</div>
@@ -343,7 +360,7 @@ function renderStageStep() {
       <div class="stage-queens-row">
         ${activeQueens
           .map(
-            (q) => `<div class="stage-queen-slot">
+            (q) => `<div class="stage-queen-slot anim-pop">
               ${renderAvatar(q, '')}
               <span class="name-pill">${q.name}</span>
               <span class="pts-pill">${q.points || 0} pts</span>
@@ -372,23 +389,23 @@ function renderStageStep() {
     });
 
     container.innerHTML = `
-      <div class="episode-banner-box">
-        <div class="ep-title-card" style="font-size:1.6rem;">Episode ${step.episode} · ${step.challenge.name}</div>
+      <div class="episode-banner-box anim-pop">
+        <div class="ep-title-card" style="font-size:1.55rem;">Episode ${step.episode} · ${step.challenge.name}</div>
       </div>
-      <h2 style="font-family:var(--font-display); font-size:2rem; text-shadow:0 2px 6px rgba(0,0,0,0.45);">
+      <h2 class="anim-pop" style="font-family:var(--font-display); font-size:2rem; text-shadow:0 2px 6px rgba(0,0,0,0.45);">
         ${isTops ? 'Top Queens' : 'Bottom Queens'}
       </h2>
       <div class="stage-queens-row">
         ${filteredQueens
           .map(
-            (q) => `<div class="stage-queen-slot">
-              ${renderAvatar(q, 'large', isTops ? 'ring-top' : 'ring-btm')}
+            (q) => `<div class="stage-queen-slot anim-pop">
+              ${renderAvatar(q, 'large', `${isTops ? 'ring-top anim-pulse' : 'ring-btm anim-shake'}`)}
               <span class="name-pill">${q.name}</span>
             </div>`
           )
           .join('')}
       </div>
-      <button class="btn gold large" id="btnNextStep">${isTops ? 'Reveal Bottom Queens &rarr;' : 'Judge &amp; Award Points &rarr;'}</button>
+      <button class="btn gold large" id="btnNextStep">${isTops ? 'Reveal Bottom Queens &rarr;' : 'Judge Challenge &rarr;'}</button>
     `;
     document.getElementById('btnNextStep').addEventListener('click', () => {
       state.stepIndex++;
@@ -402,42 +419,160 @@ function renderStageStep() {
     const prevStep = state.steps[state.stepIndex - 1];
     const placements = prevStep && prevStep.placements ? prevStep.placements : evaluateChallengePlacements(activeQueens, step.challenge);
 
-    if (!step.evaluated) {
-      step.evaluated = true;
-      activeQueens.forEach((q) => {
-        const code = placements[q.id] || 'SAFE';
-        const pts = POINT_MAP[code] ?? 2;
-        q.points = (q.points || 0) + pts;
-        q.history.push(`${code}(+${pts})`);
-      });
+    // Manual or Hybrid selection UI before finalizing outcome
+    if (!step.evaluated && (state.config.judgingMode === 'manual' || state.config.judgingMode === 'hybrid')) {
+      const defaultWin = activeQueens.find((q) => placements[q.id] === 'WIN') || activeQueens[0];
+      const defaultBtm = activeQueens.filter((q) => placements[q.id] === 'BTM');
+      const btm1 = defaultBtm[0] || activeQueens[activeQueens.length - 1];
+      const btm2 = defaultBtm[1] || activeQueens[Math.max(0, activeQueens.length - 2)];
 
-      // Eliminate lowest bottom queen in elimination modes
-      if (state.mode !== 'gauntlet' && state.mode !== 'nonelim' && activeQueens.length > 3) {
-        const btmQueens = activeQueens.filter((q) => placements[q.id] === 'BTM');
-        if (btmQueens.length >= 2) {
-          const winnerLS = pickLipSyncWinner(btmQueens[0], btmQueens[1]);
-          const loser = btmQueens.find((q) => q.id !== winnerLS.id);
-          if (loser) {
-            loser.eliminated = true;
-            loser.history[loser.history.length - 1] = 'ELIM(+0)';
-          }
-        }
-      }
-      saveState();
+      container.innerHTML = `
+        <div class="episode-banner-box anim-pop">
+          <div class="ep-title-card" style="font-size:1.55rem;">Your Judging Panel — Ep ${step.episode}</div>
+        </div>
+        <div class="manual-box anim-pop">
+          <strong>Choose Challenge Winner &amp; Bottom Queens:</strong>
+          <div class="manual-grid">
+            <label>Challenge Winner (WIN)
+              <select id="pickWinnerSelect">
+                ${activeQueens.map((q) => `<option value="${q.id}" ${q.id === defaultWin.id ? 'selected' : ''}>${q.name}</option>`).join('')}
+              </select>
+            </label>
+            <label>Bottom Queen #1
+              <select id="pickBtm1Select" ${state.config.judgingMode === 'hybrid' ? 'disabled' : ''}>
+                ${activeQueens.map((q) => `<option value="${q.id}" ${q.id === btm1.id ? 'selected' : ''}>${q.name}</option>`).join('')}
+              </select>
+            </label>
+            <label>Bottom Queen #2
+              <select id="pickBtm2Select" ${state.config.judgingMode === 'hybrid' ? 'disabled' : ''}>
+                ${activeQueens.map((q) => `<option value="${q.id}" ${q.id === btm2.id ? 'selected' : ''}>${q.name}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          <div class="center-cta">
+            <button class="btn gold" id="btnConfirmManualOutcome">Confirm Decision &rarr;</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btnConfirmManualOutcome').addEventListener('click', () => {
+        const chosenWinId = document.getElementById('pickWinnerSelect').value;
+        const chosenBtm1 = document.getElementById('pickBtm1Select').value;
+        const chosenBtm2 = document.getElementById('pickBtm2Select').value;
+
+        Object.keys(placements).forEach((qId) => {
+          if (placements[qId] === 'WIN') placements[qId] = 'HIGH';
+          if (placements[qId] === 'BTM') placements[qId] = 'SAFE';
+        });
+        placements[chosenWinId] = 'WIN';
+        placements[chosenBtm1] = 'BTM';
+        if (chosenBtm2 !== chosenBtm1) placements[chosenBtm2] = 'BTM';
+        step.customBtmIds = [chosenBtm1, chosenBtm2].filter((v, i, arr) => arr.indexOf(v) === i);
+        finalizeOutcomeStep(step, activeQueens, placements);
+        renderStageStep();
+      });
+      return;
+    }
+
+    if (!step.evaluated) {
+      finalizeOutcomeStep(step, activeQueens, placements);
     }
 
     const winnerQueen = activeQueens.find((q) => placements[q.id] === 'WIN') || activeQueens[0];
-
     container.innerHTML = `
-      <div class="episode-banner-box">
-        <div class="ep-title-card" style="font-size:1.6rem;">Episode ${step.episode} Results</div>
+      <div class="episode-banner-box anim-pop">
+        <div class="ep-title-card" style="font-size:1.55rem;">Episode ${step.episode} Results</div>
       </div>
-      <h2 style="font-family:var(--font-display); font-size:2rem; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,0.5);">Challenge Winner (+4 pts)</h2>
+      <h2 class="anim-pop" style="font-family:var(--font-display); font-size:2rem; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,0.5);">Challenge Winner (+4 pts)</h2>
       <div class="stage-queens-row">
-        <div class="stage-queen-slot">
-          ${renderAvatar(winnerQueen, 'large', 'ring-win')}
+        <div class="stage-queen-slot anim-pop">
+          ${renderAvatar(winnerQueen, 'large', 'ring-win anim-pulse')}
           <span class="name-pill">${winnerQueen.name}</span>
           <span class="pts-pill">Total: ${winnerQueen.points} pts</span>
+        </div>
+      </div>
+      <button class="btn gold large" id="btnNextStep">Continue &rarr;</button>
+    `;
+    document.getElementById('btnNextStep').addEventListener('click', () => {
+      state.stepIndex++;
+      saveState();
+      renderStageStep();
+    });
+    return;
+  }
+
+  if (step.type === 'lipsync') {
+    const outcomeStep = state.steps[state.stepIndex - 1];
+    const btmCandidates =
+      outcomeStep && outcomeStep.customBtmIds && outcomeStep.customBtmIds.length >= 2
+        ? activeQueens.filter((q) => outcomeStep.customBtmIds.includes(q.id))
+        : activeQueens.slice(-2);
+
+    const qA = btmCandidates[0] || activeQueens[0];
+    const qB = btmCandidates[1] || activeQueens[activeQueens.length - 1];
+
+    if (activeQueens.length <= 3 || !qA || !qB || qA.id === qB.id) {
+      state.stepIndex++;
+      saveState();
+      renderStageStep();
+      return;
+    }
+
+    if (!step.evaluated && (state.config.judgingMode === 'manual' || state.config.judgingMode === 'hybrid')) {
+      container.innerHTML = `
+        <div class="episode-banner-box anim-pop">
+          <div class="ep-tag">LIP SYNC FOR YOUR LIFE</div>
+          <div class="ep-title-card" style="font-size:1.55rem;">${qA.name} vs. ${qB.name}</div>
+        </div>
+        <div class="manual-box anim-pop">
+          <strong>Choose Lip Sync Winner &amp; Who Sashays Away:</strong>
+          <div class="manual-grid">
+            <label>Lip Sync Winner (Shantay)
+              <select id="lsWinnerSelect">
+                <option value="${qA.id}">${qA.name}</option>
+                <option value="${qB.id}">${qB.name}</option>
+              </select>
+            </label>
+            <label>Eliminated Queen (Sashay Away)
+              <select id="lsElimSelect">
+                <option value="${qB.id}">${qB.name}</option>
+                <option value="${qA.id}">${qA.name}</option>
+              </select>
+            </label>
+          </div>
+          <div class="center-cta">
+            <button class="btn pink" id="btnConfirmLipSync">Reveal Lip Sync Result</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('btnConfirmLipSync').addEventListener('click', () => {
+        const wId = document.getElementById('lsWinnerSelect').value;
+        const eId = document.getElementById('lsElimSelect').value;
+        const res = resolveLipSyncBattle(qA, qB, wId, eId);
+        applyLipSyncResult(step, res.winner, res.eliminated);
+        renderStageStep();
+      });
+      return;
+    }
+
+    if (!step.evaluated) {
+      const res = resolveLipSyncBattle(qA, qB);
+      applyLipSyncResult(step, res.winner, res.eliminated);
+    }
+
+    container.innerHTML = `
+      <div class="episode-banner-box anim-pop">
+        <div class="ep-tag">LIP SYNC RESULT</div>
+        <div class="ep-title-card" style="font-size:1.55rem;">${qA.name} vs. ${qB.name}</div>
+      </div>
+      <div class="stage-queens-row">
+        <div class="stage-queen-slot anim-pop">
+          ${renderAvatar(step.lsWinner, 'large', 'ring-top anim-pulse')}
+          <span class="name-pill">Shantay: ${step.lsWinner.name}</span>
+        </div>
+        <div class="stage-queen-slot anim-pop">
+          ${renderAvatar(step.lsEliminated, 'large', 'ring-btm anim-shake')}
+          <span class="name-pill">Sashay Away: ${step.lsEliminated.name}</span>
         </div>
       </div>
       <button class="btn gold large" id="btnNextStep">Next Episode &rarr;</button>
@@ -455,8 +590,7 @@ function renderStageStep() {
       step.simulated = true;
       const contenders = state.cast.filter((q) => !q.eliminated);
       if (step.type === 'gauntlet-finale') {
-        const outcomes = simulateStaggeredFinale(contenders);
-        outcomes.forEach(({ queen, bonus, badge }) => {
+        simulateStaggeredFinale(contenders).forEach(({ queen, bonus, badge }) => {
           queen.points = (queen.points || 0) + bonus;
           queen.history.push(`${badge}(+${bonus})`);
         });
@@ -473,19 +607,46 @@ function renderStageStep() {
   }
 }
 
+function finalizeOutcomeStep(step, activeQueens, placements) {
+  step.evaluated = true;
+  step.placements = placements;
+  activeQueens.forEach((q) => {
+    const code = placements[q.id] || 'SAFE';
+    const pts = POINT_MAP[code] ?? 2;
+    q.points = (q.points || 0) + pts;
+    q.history.push(`${code}(+${pts})`);
+  });
+  saveState();
+}
+
+function applyLipSyncResult(step, winner, eliminated) {
+  step.evaluated = true;
+  step.lsWinner = winner;
+  step.lsEliminated = eliminated;
+  if (eliminated && eliminated.id !== winner.id) {
+    eliminated.eliminated = true;
+    if (eliminated.history.length > 0) {
+      eliminated.history[eliminated.history.length - 1] = 'ELIM(+0)';
+    } else {
+      eliminated.history.push('ELIM(+0)');
+    }
+  }
+  saveState();
+}
+
 function renderFinalSummary(container) {
   const ranked = [...state.cast].sort((a, b) => (b.points || 0) - (a.points || 0));
   const champion = ranked[0];
 
   container.innerHTML = `
-    <div class="episode-banner-box">
+    <div class="episode-banner-box anim-pop">
       <div class="ep-tag">GRAND FINALE</div>
       <div class="ep-title-card">CROWNED WINNER</div>
     </div>
     <div class="stage-queens-row">
       ${champion
-        ? `<div class="stage-queen-slot">
-            ${renderAvatar(champion, 'large', 'ring-win')}
+        ? `<div class="stage-queen-slot anim-pop">
+            ${renderAvatar(champion, 'large', 'ring-win anim-pulse')}
             <span class="name-pill" style="font-size:1.15rem;">${champion.name}</span>
             <span class="pts-pill">${champion.points || 0} pts</span>
           </div>`
@@ -493,9 +654,11 @@ function renderFinalSummary(container) {
     </div>
     <div style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; margin-top:1rem;">
       <button class="btn gold large" id="btnGoTrackRecord">View Full Track Record &amp; Export</button>
+      <button class="btn pink large" id="btnReplayFromFinale">Play Again</button>
     </div>
   `;
   document.getElementById('btnGoTrackRecord').addEventListener('click', () => showScreen('track'));
+  document.getElementById('btnReplayFromFinale').addEventListener('click', buildEpisodePlan);
 }
 
 /* ---------------- WIKI TRACK RECORD ---------------- */
@@ -552,13 +715,14 @@ function bindEvents() {
         state.config.finaleType = 'gauntlet';
       } else if (state.mode === 'nonelim') {
         state.config.finaleType = 'top3';
+      } else if (ELIMINATION_MODES.has(state.mode) && state.config.finaleType === 'gauntlet') {
+        state.config.finaleType = 'top4lsftc';
       }
       saveState();
       showScreen('cast');
     });
   });
 
-  // Roster form
   document.getElementById('addQueenForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const existingId = document.getElementById('dbQueenId').value;
@@ -567,7 +731,7 @@ function bindEvents() {
     const image = document.getElementById('dbQueenImage').value.trim() || `assets/queens/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg`;
     const stats = {};
     STAT_KEYS.forEach((k) => {
-      stats[k] = Math.max(1, Math.min(10, Number(document.getElementById(`stat-${k}`).value) || 7));
+      stats[k] = clampStat(document.getElementById(`stat-${k}`).value);
     });
 
     if (existingId) {
@@ -614,7 +778,6 @@ function bindEvents() {
     reader.readAsText(file);
   });
 
-  // Cast actions
   document.getElementById('btnLoadSignature13').addEventListener('click', () => {
     state.cast = [];
     catalog.slice(0, 13).forEach((q) => addQueenToCast(q.id));
@@ -646,7 +809,6 @@ function bindEvents() {
   document.getElementById('btnBackToCast').addEventListener('click', () => showScreen('cast'));
   document.getElementById('btnStartSeason').addEventListener('click', buildEpisodePlan);
 
-  // Season stats modal
   document.getElementById('btnCloseModalStats').addEventListener('click', () => {
     document.getElementById('statsModal').classList.add('hidden');
   });
@@ -655,29 +817,28 @@ function bindEvents() {
     if (queen) {
       queen.seasonStats = queen.seasonStats || { ...queen.stats };
       STAT_KEYS.forEach((k) => {
-        queen.seasonStats[k] = Math.max(1, Math.min(10, Number(document.getElementById(`mstat-${k}`).value) || 7));
+        queen.seasonStats[k] = clampStat(document.getElementById(`mstat-${k}`).value);
       });
       saveState();
     }
     document.getElementById('statsModal').classList.add('hidden');
   });
 
-  // Stage & Track Record actions
   document.getElementById('btnViewTrackMid').addEventListener('click', () => showScreen('track'));
-  document.getElementById('btnResumeStage').addEventListener('click', () => showScreen('stage'));
   document.getElementById('btnSkipToFinale').addEventListener('click', () => {
     while (state.stepIndex < state.steps.length) {
       const step = state.steps[state.stepIndex];
+      const active = state.cast.filter((q) => !q.eliminated);
       if (step.type === 'outcome' && !step.evaluated) {
-        const active = state.cast.filter((q) => !q.eliminated);
         const placements = evaluateChallengePlacements(active, step.challenge);
-        step.evaluated = true;
-        active.forEach((q) => {
-          const code = placements[q.id] || 'SAFE';
-          const pts = POINT_MAP[code] ?? 2;
-          q.points = (q.points || 0) + pts;
-          q.history.push(`${code}(+${pts})`);
-        });
+        finalizeOutcomeStep(step, active, placements);
+      } else if (step.type === 'lipsync' && !step.evaluated && ELIMINATION_MODES.has(state.mode) && active.length > 3) {
+        const qA = active[active.length - 2];
+        const qB = active[active.length - 1];
+        if (qA && qB && qA.id !== qB.id) {
+          const res = resolveLipSyncBattle(qA, qB);
+          applyLipSyncResult(step, res.winner, res.eliminated);
+        }
       }
       state.stepIndex++;
     }
@@ -702,6 +863,10 @@ function bindEvents() {
       alert('Track record summary copied to clipboard!');
     });
   });
+
+  document.getElementById('btnReplaySame').addEventListener('click', buildEpisodePlan);
+  document.getElementById('btnReplayConfig').addEventListener('click', () => showScreen('config'));
+  document.getElementById('btnReplayCast').addEventListener('click', () => showScreen('cast'));
 }
 
 async function init() {

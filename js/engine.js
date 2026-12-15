@@ -31,8 +31,8 @@ export const POINT_MAP = {
 };
 
 function getEffectiveStat(queen, statKey) {
-  const base = (queen.seasonStats && queen.seasonStats[statKey]) ?? (queen.stats && queen.stats[statKey]) ?? 6;
-  return Math.max(1, Math.min(10, Number(base)));
+  const base = (queen.seasonStats && queen.seasonStats[statKey]) ?? (queen.stats && queen.stats[statKey]) ?? 8;
+  return Math.max(1, Math.min(15, Number(base)));
 }
 
 export function scoreQueenForChallenge(queen, challenge) {
@@ -40,7 +40,7 @@ export function scoreQueenForChallenge(queen, challenge) {
   for (const [stat, weight] of Object.entries(challenge.weights)) {
     weighted += getEffectiveStat(queen, stat) * weight;
   }
-  const rng = (Math.random() - 0.5) * 3.4;
+  const rng = (Math.random() - 0.5) * 4.2;
   return weighted + rng;
 }
 
@@ -55,16 +55,12 @@ export function evaluateChallengePlacements(activeQueens, challenge, manualOverr
 
   const n = scored.length;
   const placements = {};
-
   if (n === 0) return placements;
 
-  // Exactly 1 WIN
   placements[scored[0].queen.id] = 'WIN';
 
-  // At least 2 BOTTOM (0 pts)
   const btmCount = n >= 5 ? 2 : Math.max(1, Math.min(2, n - 1));
   const btmStartIndex = n - btmCount;
-
   const highCount = n >= 7 ? 3 : n >= 4 ? 2 : 0;
   const lowCount = n >= 8 && btmStartIndex - (1 + highCount) >= 2 ? 1 : 0;
 
@@ -84,36 +80,34 @@ export function evaluateChallengePlacements(activeQueens, challenge, manualOverr
   return placements;
 }
 
-export function pickLipSyncWinner(queenA, queenB, manualWinnerId = null) {
-  if (manualWinnerId && (manualWinnerId === queenA.id || manualWinnerId === queenB.id)) {
-    return manualWinnerId === queenA.id ? queenA : queenB;
+export function resolveLipSyncBattle(queenA, queenB, forcedWinnerId = null, forcedEliminatedId = null) {
+  let winner = queenA;
+  if (forcedWinnerId === queenB.id) winner = queenB;
+  else if (!forcedWinnerId) {
+    const scoreA = getEffectiveStat(queenA, 'lipsync') * 1.15 + getEffectiveStat(queenA, 'dance') * 0.35 + (Math.random() - 0.5) * 4;
+    const scoreB = getEffectiveStat(queenB, 'lipsync') * 1.15 + getEffectiveStat(queenB, 'dance') * 0.35 + (Math.random() - 0.5) * 4;
+    winner = scoreA >= scoreB ? queenA : queenB;
   }
-  const scoreA = getEffectiveStat(queenA, 'lipsync') * 1.15 + getEffectiveStat(queenA, 'dance') * 0.35 + (Math.random() - 0.5) * 3.5;
-  const scoreB = getEffectiveStat(queenB, 'lipsync') * 1.15 + getEffectiveStat(queenB, 'dance') * 0.35 + (Math.random() - 0.5) * 3.5;
-  return scoreA >= scoreB ? queenA : queenB;
+
+  let eliminated = winner.id === queenA.id ? queenB : queenA;
+  if (forcedEliminatedId && (forcedEliminatedId === queenA.id || forcedEliminatedId === queenB.id)) {
+    eliminated = forcedEliminatedId === queenA.id ? queenA : queenB;
+  }
+
+  return { winner, eliminated };
 }
 
 export function simulateStaggeredFinale(contenders) {
-  // contenders: array of active queens (ideally 13 or 10)
-  // Staggered exit: first 4 get +4 (Monologue), next 3 get +3 (Rumix), next 3 get +2 (Best Drag), last 3 get 0
   const ranked = [...contenders].sort((a, b) => {
     const aScore = (a.points || 0) + (Math.random() - 0.5) * 4;
     const bScore = (b.points || 0) + (Math.random() - 0.5) * 4;
     return bScore - aScore;
   });
 
-  const results = [];
-  ranked.forEach((queen, idx) => {
-    if (idx < 4) {
-      results.push({ queen, stage: 'Monologue (Lip Sync)', bonus: 4, badge: 'MON-4' });
-    } else if (idx < 7) {
-      results.push({ queen, stage: 'Rumix Verse', bonus: 3, badge: 'RMX-3' });
-    } else if (idx < 10) {
-      results.push({ queen, stage: 'Best Drag Runway', bonus: 2, badge: 'BD-2' });
-    } else {
-      results.push({ queen, stage: 'Final Cut (No Exit Points)', bonus: 0, badge: 'FIN-0' });
-    }
+  return ranked.map((queen, idx) => {
+    if (idx < 4) return { queen, stage: 'Monologue (Lip Sync)', bonus: 4, badge: 'MON-4' };
+    if (idx < 7) return { queen, stage: 'Rumix Verse', bonus: 3, badge: 'RMX-3' };
+    if (idx < 10) return { queen, stage: 'Best Drag Runway', bonus: 2, badge: 'BD-2' };
+    return { queen, stage: 'Final Cut (No Exit Points)', bonus: 0, badge: 'FIN-0' };
   });
-
-  return results;
 }

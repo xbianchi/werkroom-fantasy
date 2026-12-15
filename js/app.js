@@ -13,8 +13,8 @@ import {
 import { exportTrackRecordPng, buildTextSummary } from './export.js';
 
 const STORAGE_KEYS = {
-  CATALOG: 'wf_queen_catalog_v5',
-  STATE: 'wf_season_state_v5',
+  CATALOG: 'wf_queen_catalog_v6',
+  STATE: 'wf_season_state_v6',
   PRESETS: 'wf_cast_presets_v1'
 };
 
@@ -160,21 +160,30 @@ function renderChallengeBanner(epNum, challengeName, subText = '') {
 }
 
 async function loadCatalog() {
+  let savedList = [];
   const saved = localStorage.getItem(STORAGE_KEYS.CATALOG);
   if (saved) {
     try {
-      catalog = JSON.parse(saved);
-      if (Array.isArray(catalog) && catalog.length > 0) return;
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) savedList = parsed;
     } catch (_) {}
   }
+
   try {
-    const res = await fetch('data/queens.json');
-    catalog = await res.json();
-    saveCatalog();
+    const res = await fetch(`data/queens.json?v=${Date.now()}`, { cache: 'no-store' });
+    const freshJson = await res.json();
+    if (Array.isArray(freshJson) && freshJson.length > 0) {
+      const freshIds = new Set(freshJson.map((q) => q.id));
+      const customAdded = savedList.filter((q) => q.isCustom && !freshIds.has(q.id));
+      catalog = [...customAdded, ...freshJson];
+      saveCatalog();
+      return;
+    }
   } catch (err) {
     console.error('Could not load data/queens.json:', err);
-    catalog = [];
   }
+
+  catalog = savedList;
 }
 
 function loadPresets() {
@@ -1104,7 +1113,7 @@ function bindEvents() {
       if (idx !== -1) catalog[idx] = { ...catalog[idx], name, franchise, image, stats };
     } else {
       const slug = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString().slice(-4)}`;
-      catalog.unshift({ id: slug, name, franchise, image, stats });
+      catalog.unshift({ id: slug, name, franchise, image, stats, isCustom: true });
     }
     saveCatalog();
     resetQueenForm();

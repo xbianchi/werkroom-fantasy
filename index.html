@@ -35,7 +35,7 @@
           <span class="emblem-main">FANTASY</span>
           <span class="emblem-tag">SIMULATOR</span>
         </div>
-        <p class="hero-sub">Build your cast, customize all 8 stats (1–15), set the twists, and play episode by episode with suspense and full control.</p>
+        <p class="hero-sub">Build your cast, customize all 8 stats (1–15), toggle every mechanic on or off, and play episode by episode.</p>
       </div>
 
       <h2 class="section-heading">Select Game Mode</h2>
@@ -46,61 +46,79 @@
             <span class="badge new">POINTS + FINALE</span>
           </div>
           <h3>Points Gauntlet &amp; Finale</h3>
-          <p>Points-based marathon (WIN 4 / HIGH 3 / SAFE 2 / LOW 1 / BTM 0) followed by the staggered Monologue + Rumix + Best Drag finale.</p>
+          <p>Points marathon (WIN 4 / HIGH 3 / SAFE 2 / LOW 1 / BTM 0) followed by the staggered Monologue + Rumix + Best Drag finale.</p>
         </article>
 
         <article class="mode-card" data-mode="regular">
           <div class="mode-badges"><span class="badge free">CLASSIC</span></div>
           <h3>Regular Season</h3>
-          <p>Weekly maxi challenges, Tops &amp; Bottoms, dramatic Lip Sync for Your Life, and eliminations.</p>
+          <p>Weekly maxi challenges, Tops &amp; Bottoms, 7-second animated Lip Sync battles, and eliminations.</p>
         </article>
 
         <article class="mode-card" data-mode="legacy">
           <div class="mode-badges"><span class="badge free">ALL STARS</span></div>
           <h3>Lip Sync for Your Legacy</h3>
-          <p>Top 2 queens lip sync for the win and choose who gets eliminated.</p>
+          <p>Top 2 queens battle for the win and decide who goes home.</p>
         </article>
 
         <article class="mode-card" data-mode="assassin">
           <div class="mode-badges"><span class="badge free">TWIST</span></div>
           <h3>Lip Sync Assassin</h3>
-          <p>The challenge winner faces a Lip Sync Assassin while group votes decide the elimination.</p>
+          <p>Weekly winner faces an assassin while the group chooses who gets eliminated.</p>
         </article>
 
         <article class="mode-card" data-mode="beaver">
           <div class="mode-badges"><span class="badge free">STRATEGY</span></div>
           <h3>Golden Beaver</h3>
-          <p>The winner saves one Bottom 3 queen before the remaining two battle in a lip sync.</p>
+          <p>The challenge winner saves one Bottom queen before the remaining bottom queens lip sync.</p>
         </article>
 
         <article class="mode-card" data-mode="nonelim">
           <div class="mode-badges"><span class="badge free">POINTS</span></div>
           <h3>All-Winners Points</h3>
-          <p>No eliminations all season! Every queen competes every episode to stack points.</p>
+          <p>Zero eliminations all season! Every queen competes every episode to stack points.</p>
         </article>
 
         <article class="mode-card" data-mode="lalaparuza">
           <div class="mode-badges"><span class="badge free">TOURNAMENT</span></div>
           <h3>Lip Sync LaLaPaRuZa</h3>
-          <p>Head-to-head lip sync bracket clashes where every round puts survival on the line.</p>
+          <p>Head-to-head lip sync smackdowns every episode where every battle tests survival.</p>
         </article>
 
         <article class="mode-card" data-mode="teams">
           <div class="mode-badges"><span class="badge new">DUOS</span></div>
           <h3>Teams / Pairs Mode</h3>
-          <p>Queens pair up into duos and compete together across challenges and lip syncs.</p>
+          <p>Queens team up into duos across challenges and lip sync showdowns.</p>
         </article>
 
         <article class="mode-card" data-mode="smackdown">
           <div class="mode-badges"><span class="badge free">SHOWDOWN</span></div>
           <h3>Lip Sync Smackdown</h3>
-          <p>High-stakes bottom lip sync battles every episode with dramatic eliminations.</p>
+          <p>High-intensity lip sync eliminations with dramatic saves and double chops.</p>
         </article>
 
         <article class="mode-card" data-mode="rudemption">
           <div class="mode-badges"><span class="badge free">COMEBACK</span></div>
           <h3>Rudemption Season</h3>
-          <p>High-drama season featuring extra twists, comebacks, and fierce lip sync battles.</p>
+          <p>High-drama season packed with twists, comebacks, and fierce lip syncs.</p>
+        </article>
+
+        <article class="mode-card" data-mode="comedy-circuit">
+          <div class="mode-badges"><span class="badge free">COMEDY</span></div>
+          <h3>Comedy &amp; Improv Circuit</h3>
+          <p>Focuses on Snatch Game, Roasts, Stand-Up, Improv, and acting challenges.</p>
+        </article>
+
+        <article class="mode-card" data-mode="design-ball">
+          <div class="mode-badges"><span class="badge free">FASHION</span></div>
+          <h3>Design &amp; Ball Extravaganza</h3>
+          <p>Spotlight on sewing, Balls, photoshoots, branding, and runway execution.</p>
+        </article>
+
+        <article class="mode-card" data-mode="survival-points">
+          <div class="mode-badges"><span class="badge new">HYBRID</span></div>
+          <h3>Points + Elimination Hybrid</h3>
+          <p>Earn points every challenge while bottom queens still face lip sync eliminations.</p>
         </article>
       </div>
     </section>
@@ -110,7 +128,7 @@
       <div class="panel-header">
         <div>
           <h2>Queen Database Manager</h2>
-          <p class="muted">Add queens with local repo images (<code>assets/queens/filename.jpg</code>) and 8 stats (scale 1–15).</p>
+          <p class="muted">Manage queens with local repo images (<code>assets/queens/filename.jpg</code>) and 8 stats (scale 1–15).</p>
         </div>
         <div class="header-actions">
           <button class="btn secondary" id="btnExportQueensJson">Download queens.json</button>
@@ -136,9 +154,6 @@
           <div class="form-row">
             <label>Repo Image Path (inside <code>assets/queens/</code>)
               <input type="text" id="dbQueenImage" placeholder="assets/queens/sasha-colby.jpg" />
-            </label>
-            <label>Or Preview Local File
-              <input type="file" id="dbQueenFile" accept="image/*" />
             </label>
           </div>
 
@@ -183,6 +198,15 @@
         </div>
       </div>
 
+      <!-- SAVED CAST PRESETS -->
+      <div class="card-box">
+        <div class="preset-bar">
+          <input type="text" id="presetNameInput" placeholder="Preset name (e.g. Dream All Stars)..." />
+          <button class="btn secondary small" id="btnSavePreset">Save Preset</button>
+        </div>
+        <div class="presets-list" id="savedPresetsList"></div>
+      </div>
+
       <div class="card-box cast-stage-box">
         <div class="cast-header-row">
           <h3>Active Cast (<span id="castCount">0</span> Queens)</h3>
@@ -196,6 +220,17 @@
           <input type="text" id="castSearchInput" placeholder="Search a name to add to your cast..." />
           <select id="castFranchiseFilter">
             <option value="ALL">All Franchises</option>
+          </select>
+          <select id="castSortSelect">
+            <option value="default">Sort: Default</option>
+            <option value="comedy">Top Comedy</option>
+            <option value="improv">Top Improv</option>
+            <option value="dance">Top Dance</option>
+            <option value="lipsync">Top Lip Sync</option>
+            <option value="design">Top Design</option>
+            <option value="singing">Top Singing</option>
+            <option value="acting">Top Acting</option>
+            <option value="talent">Top Talent</option>
           </select>
         </div>
         <div class="suggested-grid" id="suggestedQueensGrid"></div>
@@ -229,21 +264,21 @@
               <input type="radio" name="judgingMode" value="auto" checked />
               <div>
                 <strong>Auto (Stats + RNG)</strong>
-                <span>Simulator chooses placements and lip sync results using the 8 stats (1–15) + drama variance.</span>
+                <span>Simulator picks Tops, Bottoms, Winner, and Lip Sync outcomes using stats (1–15) + variance.</span>
               </div>
             </label>
             <label class="radio-card">
               <input type="radio" name="judgingMode" value="hybrid" />
               <div>
                 <strong>Hybrid (You Pick Winner &amp; Lip Sync)</strong>
-                <span>System picks Tops &amp; Bottoms; you choose the challenge winner and who survives the lip sync.</span>
+                <span>System picks Top &amp; Bottom pools; you pick the Winner from Tops and decide the Lip Sync.</span>
               </div>
             </label>
             <label class="radio-card">
               <input type="radio" name="judgingMode" value="manual" />
               <div>
                 <strong>Full Manual Panel</strong>
-                <span>You pick the winner, bottom queens, and lip sync winner/eliminated queen every episode.</span>
+                <span>You pick Winner from Tops, Bottoms from Low/Bottoms, and decide every Lip Sync.</span>
               </div>
             </label>
           </div>
@@ -256,6 +291,7 @@
               <option value="regular">Regular Premiere (All Queens)</option>
               <option value="split">Split Premiere (Two Groups)</option>
               <option value="nonelim">Non-Elimination Premiere</option>
+              <option value="porkchop">Porkchop / First-Round Lip Sync Premiere</option>
             </select>
           </div>
 
@@ -265,36 +301,45 @@
               <option value="gauntlet">Staggered Points Finale (Monologue + Rumix + Best Drag)</option>
               <option value="top4lsftc">Top 4 Lip Sync for the Crown</option>
               <option value="top3">Top 3 Final Runway &amp; Crowning</option>
+              <option value="top2finale">Top 2 Final Lip Sync Showdown</option>
             </select>
           </div>
         </div>
 
-        <div class="config-block two-col-config">
-          <div>
-            <label class="config-label">Double Shantay / Double Sashay Twists</label>
-            <select id="cfgDoubleTwists">
-              <option value="enabled">Enabled (Dramatic saves &amp; double eliminations)</option>
-              <option value="disabled">Disabled (Standard single elimination)</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="config-label">Returning Queen Twist</label>
-            <select id="cfgReturningQueen">
-              <option value="enabled">Enabled (Eliminated queens can return mid-season)</option>
-              <option value="disabled">Disabled</option>
-            </select>
+        <div class="config-block">
+          <label class="config-label">Toggleable Season Mechanics &amp; Twists</label>
+          <div class="toggles-grid">
+            <label class="toggle-chip">
+              <input type="checkbox" id="optMiniChallenges" checked />
+              <span>Mini Challenges (20 unique, 0 pts)</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="optMorale" />
+              <span>Morale / Momentum affects performance</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="optDoubleTwists" checked />
+              <span>Double Shantay / Double Sashay options</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="optMidSeasonStats" checked />
+              <span>Allow Mid-Season Stat Editing</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="optReturningQueen" />
+              <span>Returning Queen Twist</span>
+            </label>
           </div>
         </div>
 
         <div class="config-block" id="gauntletOptionsBox">
-          <label class="config-label">Episode Count &amp; Points</label>
+          <label class="config-label">Episode Count &amp; Points Scale</label>
           <div class="two-col-config">
-            <label>Number of Episodes
-              <input type="number" id="cfgNumChallenges" min="3" max="25" value="8" />
+            <label>Number of Episodes (max 20 with unique mini challenges)
+              <input type="number" id="cfgNumChallenges" min="3" max="20" value="8" />
             </label>
             <label>Points Scale
-              <input type="text" value="WIN: 4 | HIGH: 3 | SAFE: 2 | LOW: 1 | BTM: 0" disabled />
+              <input type="text" value="WIN: 4 | HIGH: 3 | SAFE: 2 | LOW: 1 | BTM: 0 (Mini: 0 pts)" disabled />
             </label>
           </div>
         </div>
@@ -310,6 +355,7 @@
       <div class="stage-topbar">
         <span class="stage-pill" id="stageSeasonBadge">Season 1</span>
         <div class="stage-controls">
+          <button class="btn small secondary" id="btnMidEditStats">Edit Stats</button>
           <button class="btn small secondary" id="btnViewTrackMid">Track Record</button>
           <button class="btn small ghost" id="btnSkipToFinale">Simulate Rest</button>
         </div>
@@ -323,10 +369,11 @@
       <div class="panel-header">
         <div>
           <h2 id="trackSeasonTitle">Season Track Record</h2>
-          <p class="muted">Wiki-style placement chart, points leaderboard, and replay options.</p>
+          <p class="muted">Wiki-style placement chart, mini-challenge wins, and replay options.</p>
         </div>
         <div class="header-actions">
-          <button class="btn gold" id="btnDownloadPng">Download PNG</button>
+          <button class="btn gold" id="btnBackToCurrentEp">Back to Current Episode</button>
+          <button class="btn secondary" id="btnDownloadPng">Download PNG</button>
           <button class="btn secondary" id="btnCopySummary">Copy Text Summary</button>
           <button class="btn pink" id="btnReplaySame">Play Again (Same Setup)</button>
           <button class="btn secondary" id="btnReplayConfig">Change Options</button>
@@ -338,6 +385,16 @@
         <div class="table-scroll">
           <table class="wiki-table" id="wikiTrackTable"></table>
         </div>
+        <div class="legend-box">
+          <strong>Legend:</strong>
+          <span class="leg-item cell-WIN">WIN (+4)</span>
+          <span class="leg-item cell-HIGH">HIGH (+3)</span>
+          <span class="leg-item cell-SAFE">SAFE (+2)</span>
+          <span class="leg-item cell-LOW">LOW (+1)</span>
+          <span class="leg-item cell-BTM">BTM (0)</span>
+          <span class="leg-item cell-ELIM">ELIM (0)</span>
+          <span class="leg-mini">MINI-WIN (0 pts · below placement)</span>
+        </div>
       </div>
     </section>
   </main>
@@ -346,7 +403,12 @@
   <div class="modal-backdrop hidden" id="statsModal">
     <div class="modal-card">
       <h3 id="modalQueenTitle">Edit Season Stats (1–15)</h3>
-      <p class="muted">Adjust stats between 1 and 15 for this season only.</p>
+      <p class="muted">Adjust stats between 1 and 15.</p>
+      <div id="modalQueenPickerWrap" class="hidden" style="margin-top:0.65rem;">
+        <label>Select Queen
+          <select id="modalQueenSelect"></select>
+        </label>
+      </div>
       <div class="stats-grid-inputs" id="modalStatsInputs"></div>
       <div class="form-actions">
         <button class="btn gold" id="btnSaveModalStats">Apply Stats</button>

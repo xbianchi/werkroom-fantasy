@@ -5,7 +5,6 @@ import {
   pickRandomLipSyncSong,
   getSignatureStyle,
   getChallengePoolForMode,
-  getPerformerArchetype,
   evaluateChallengePlacements,
   resolveLipSyncOutcome,
   simulateStaggeredFinale
@@ -14,13 +13,10 @@ import { exportTrackRecordPng, buildTextSummary } from './export.js';
 import { buildSpecialModePlan } from './special-mode.js';
 import { flipReorderRows, transitionScreen } from './broadcast-fx.js';
 import {
-  renderHubSections,
-  mountQueenAutocomplete,
-  getControlConfig,
   renderInteractiveLipSync,
-  renderMiniChallengeScreen,
-  animateCounter
+  renderMiniChallengeScreen
 } from './ux-upgrades.js';
+
 const STORAGE_KEYS = {
   CATALOG: 'wf_queen_catalog_v6',
   STATE: 'wf_season_state_v6',
@@ -42,7 +38,7 @@ const MODE_LABELS = {
   rudemption: 'Rudemption Season',
   'comedy-circuit': 'Comedy & Improv Circuit',
   'design-ball': 'Design & Ball Extravaganza',
- 'survival-points': 'Points + Elimination Hybrid',
+  'survival-points': 'Points + Elimination Hybrid',
   special: 'Werkroom Gauntlet & Divisions'
 };
 
@@ -118,48 +114,6 @@ function renderAvatar(queen, sizeClass = '', ringClass = '') {
   return `<div class="queen-avatar ${sizeClass} ${ringClass}">${initials}</div>`;
 }
 
-function renderPerformerSilhouette(queen) {
-  const arch = getPerformerArchetype(queen);
-  const bodyAnimClass = arch.kind === 'dance' ? 'sil-dance' : arch.kind === 'comedy' ? 'sil-comedy' : 'sil-vocal';
-  return `
-    <div class="sil-spotlight-card">
-      <svg class="sil-svg ${bodyAnimClass}" viewBox="0 0 120 146" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <!-- Flowing hair strands -->
-        <g class="sil-hair-group">
-          <path d="M56 26C38 14 22 24 14 44C24 38 35 36 44 42C30 44 20 56 18 72C29 62 39 56 48 58" fill="#090207" />
-          <path d="M65 26C84 12 102 22 108 42C96 36 85 36 76 42C90 45 100 57 102 74C91 63 80 57 71 59" fill="#090207" />
-          <path d="M48 24C52 10 68 10 72 24C75 33 70 40 60 40C50 40 45 33 48 24Z" fill="#090207" />
-        </g>
-        <!-- Head & neck -->
-        <circle cx="60" cy="31" r="9.5" fill="#090207" />
-        <path d="M56 39H64L65 47H55L56 39Z" fill="#090207" />
-        <!-- Hourglass torso & fitted silhouette -->
-        <path d="M46 49C53 47 67 47 74 49L70 66C64 71 64 77 72 84L76 98H44L48 84C56 77 56 71 50 66L46 49Z" fill="#090207" />
-        <!-- Expressive arms -->
-        ${
-          arch.kind === 'dance'
-            ? `<path d="M47 51C32 45 22 30 16 20" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />
-               <path d="M73 51C86 58 94 74 98 88" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />`
-            : arch.kind === 'comedy'
-              ? `<path d="M47 51C31 58 22 72 18 86" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />
-                 <path d="M73 51C88 42 98 28 104 16" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />`
-              : `<path d="M47 51C34 62 28 74 26 86" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />
-                 <path d="M73 51C86 38 92 22 95 10" stroke="#090207" stroke-width="6.5" stroke-linecap="round" />`
-        }
-        <!-- Hip-out / split / heeled legs -->
-        ${
-          arch.kind === 'dance'
-            ? `<path d="M49 98L24 134L14 138" stroke="#090207" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />
-               <path d="M71 98L94 132L106 136" stroke="#090207" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />`
-            : `<path d="M50 98L42 135L32 139" stroke="#090207" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />
-               <path d="M70 98L84 135L96 139" stroke="#090207" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />`
-        }
-      </svg>
-      <span class="perf-move-tag">${arch.label}</span>
-    </div>
-  `;
-}
-
 function renderChallengeBanner(epNum, challengeName, subText = '') {
   return `
     <div class="stage-challenge-banner anim-pop">
@@ -221,9 +175,18 @@ function saveState() {
 function showScreen(screenId) {
   clearLipSyncTimer();
   state.screen = screenId;
-  document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
+
+  const current = document.querySelector('.screen.active');
   const target = document.getElementById(`screen-${screenId}`);
-  if (target) target.classList.add('active');
+  if (current && target && current !== target) {
+    transitionScreen(current, target, () => {
+      current.classList.remove('active');
+      target.classList.add('active');
+    });
+  } else if (target) {
+    document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
+    target.classList.add('active');
+  }
 
   document.querySelectorAll('.nav-pill').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.screen === screenId);
@@ -396,21 +359,30 @@ function renderCastScreen() {
     });
 
   const suggGrid = document.getElementById('suggestedQueensGrid');
-  suggGrid.innerHTML = suggestions
-    .map((q) => {
-      const statBadge = sortStat !== 'default' ? ` (${clampStat(q.stats && q.stats[sortStat])})` : '';
-      return `
-      <button class="suggested-chip" data-add-cast="${q.id}">
-        ${renderAvatar(q, 'small')}
-        <span>${q.name}${statBadge}</span>
-        <strong>+</strong>
-      </button>`;
-    })
-    .join('');
+  if (!search) {
+    suggGrid.innerHTML = `<span class="muted" style="font-size:0.84rem;">Escribí un nombre o franquicia arriba para ver sugerencias...</span>`;
+  } else {
+    suggGrid.innerHTML = suggestions
+      .slice(0, 8)
+      .map((q) => {
+        const statBadge = sortStat !== 'default' ? ` (${clampStat(q.stats && q.stats[sortStat])})` : '';
+        return `
+        <button class="suggested-chip anim-pop" data-add-cast="${q.id}">
+          ${renderAvatar(q, 'small')}
+          <span>${q.name}${statBadge}</span>
+          <strong>+</strong>
+        </button>`;
+      })
+      .join('');
 
-  suggGrid.querySelectorAll('[data-add-cast]').forEach((btn) => {
-    btn.addEventListener('click', () => addQueenToCast(btn.dataset.addCast));
-  });
+    suggGrid.querySelectorAll('[data-add-cast]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        addQueenToCast(btn.dataset.addCast);
+        document.getElementById('castSearchInput').value = '';
+        renderCastScreen();
+      });
+    });
+  }
 }
 
 function addQueenToCast(id) {
@@ -499,6 +471,21 @@ function buildEpisodePlan() {
     });
   });
 
+  if (state.mode === 'special') {
+    state.steps = buildSpecialModePlan(state.cast, {
+      groupSize: state.cast.length >= 24 ? 10 : 6,
+      advanceRatio: 0.6,
+      callbackCount: 3,
+      callbackMethod: 'lipsync',
+      includeMini: state.config.miniChallenges
+    });
+    state.stepIndex = 0;
+    state.finished = false;
+    saveState();
+    showScreen('stage');
+    return;
+  }
+
   const pool = getChallengePoolForMode(state.mode);
   const shuffled = [...pool].sort(() => Math.random() - 0.5);
   const selectedChallenges = [];
@@ -513,7 +500,7 @@ function buildEpisodePlan() {
   selectedChallenges.forEach((ch, idx) => {
     const epNum = idx + 1;
     const miniTitle = miniPool[idx] || null;
-    steps.push({ type: 'intro', episode: epNum, challenge: ch, miniTitle, miniWinnerId: null });
+    steps.push({ type: 'intro', episode: epNum, challenge: ch, miniTitle, miniWinnerId: null, miniShown: false });
     steps.push({ type: 'tops', episode: epNum, challenge: ch });
     steps.push({ type: 'bottoms', episode: epNum, challenge: ch });
 
@@ -560,10 +547,9 @@ function renderStageStep() {
 
   const activeQueens = state.cast.filter((q) => !q.eliminated);
 
-  // 1. EPISODE INTRO + MINI CHALLENGE
+  // 1. EPISODE INTRO + MINI CHALLENGE COMO ACTO PROPIO
   if (step.type === 'intro') {
-    let miniBlockHtml = '';
-    if (state.config.miniChallenges && step.miniTitle) {
+    if (state.config.miniChallenges && step.miniTitle && !step.miniShown) {
       if (!step.miniWinnerId) {
         const mw = pickMiniChallengeWinner(activeQueens, step.miniTitle);
         step.miniWinnerId = mw ? mw.id : null;
@@ -574,23 +560,29 @@ function renderStageStep() {
         }
         saveState();
       }
-      const miniWinner = state.cast.find((q) => q.id === step.miniWinnerId);
-      miniBlockHtml = `
-        <div class="mini-banner-box anim-pop">
-          <div style="font-size:0.72rem; font-weight:800; color:var(--cyan);">MINI CHALLENGE (0 PTS)</div>
-          <div style="font-weight:800; font-size:0.98rem; margin:0.2rem 0;">${step.miniTitle}</div>
-          ${miniWinner ? `<div style="font-size:0.84rem; color:var(--gold); font-weight:800;">Mini Challenge Winner: ${miniWinner.name}</div>` : ''}
-        </div>`;
+      const miniWinner = state.cast.find((q) => q.id === step.miniWinnerId) || activeQueens[0];
+      renderMiniChallengeScreen({
+        container,
+        episode: step.episode,
+        challengeName: step.miniTitle,
+        contenders: activeQueens,
+        winner: miniWinner,
+        onNext: () => {
+          step.miniShown = true;
+          saveState();
+          renderStageStep();
+        }
+      });
+      return;
     }
 
     container.innerHTML = `
       ${renderChallengeBanner(step.episode, step.challenge.name, 'Main Challenge')}
-      ${miniBlockHtml}
       <div class="stage-queens-row">
         ${activeQueens
           .map(
-            (q) => `<div class="stage-queen-slot anim-pop">
-              ${renderAvatar(q, '')}
+            (q, i) => `<div class="stage-queen-slot anim-pop" style="animation-delay:${i * 70}ms;">
+              ${renderAvatar(q, '', 'queen-orb is-revealed')}
               <span class="name-pill">${q.name}</span>
               <span class="pts-pill">${q.points || 0} pts</span>
             </div>`
@@ -623,8 +615,8 @@ function renderStageStep() {
       <div class="stage-queens-row">
         ${filteredQueens
           .map(
-            (q, i) => `<div class="stage-queen-slot anim-pop" style="animation-delay:${i * 80}ms;">
-              ${renderAvatar(q, 'large', `${isTops ? 'ring-top anim-pulse' : 'ring-btm anim-btm'}`)}
+            (q, i) => `<div class="stage-queen-slot anim-pop" style="animation-delay:${i * 90}ms;">
+              ${renderAvatar(q, 'large', `queen-orb is-revealed ${isTops ? 'ring-top anim-pulse' : 'ring-btm anim-btm'}`)}
               <span class="name-pill">${q.name}</span>
             </div>`
           )
@@ -640,7 +632,7 @@ function renderStageStep() {
     return;
   }
 
-  // 3. SEPARATE SCREEN: PICK CHALLENGE WINNER BY CLICKING TOP CIRCLES
+  // 3. PICK CHALLENGE WINNER BY CLICKING TOP CIRCLES
   if (step.type === 'pick-winner') {
     const topsStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.placements);
     const placements = topsStep ? topsStep.placements : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
@@ -689,7 +681,7 @@ function renderStageStep() {
     return;
   }
 
-  // 4. SEPARATE SCREEN: PICK BOTTOM QUEENS BY CLICKING LOW/BTM CIRCLES (EXCLUDING WINNER)
+  // 4. PICK BOTTOM QUEENS BY CLICKING CIRCLES
   if (step.type === 'pick-bottoms') {
     const winnerStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.pickedWinnerId);
     const winnerId = winnerStep ? winnerStep.pickedWinnerId : null;
@@ -782,7 +774,7 @@ function renderStageStep() {
       ${renderChallengeBanner(step.episode, step.challenge.name, 'Challenge Winner (+4 pts)')}
       <div class="stage-queens-row">
         <div class="stage-queen-slot anim-pop">
-          ${renderAvatar(winnerQueen, 'large', 'ring-win anim-pulse')}
+          ${renderAvatar(winnerQueen, 'large', 'ring-win queen-orb is-win')}
           <span class="name-pill">${winnerQueen.name}</span>
           <span class="pts-pill">Total: ${winnerQueen.points} pts</span>
         </div>
@@ -797,7 +789,7 @@ function renderStageStep() {
     return;
   }
 
-  // 6. LIP SYNC FOR YOUR LIFE (7s SILHOUETTE PERFORMANCE + CLEAN WINNER / TWIST PANEL)
+  // 6. LIP SYNC FOR YOUR LIFE (SIN SILUETAS, TOCANDO EL REDONDEL + SALIDA B&N)
   if (step.type === 'lipsync') {
     const outcomeStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.type === 'outcome');
     if (!step.lsPairIds) {
@@ -829,91 +821,21 @@ function renderStageStep() {
     }
 
     if (!step.evaluated && (state.config.judgingMode === 'manual' || state.config.judgingMode === 'hybrid')) {
-      let selectedLsWinnerId = qA.id;
-
-      container.innerHTML = `
-        ${renderChallengeBanner(step.episode, step.challenge.name, `Lip Sync · "${song.title}" (${song.vibe.toUpperCase()})`)}
-        <div class="ls-timer-bar"><div class="ls-timer-fill" id="lsTimerFill"></div></div>
-
-        <div class="sil-stage-wrap anim-pop">
-          ${renderPerformerSilhouette(qA)}
-          ${renderPerformerSilhouette(qB)}
-        </div>
-
-        <div class="stage-queens-row">
-          <div class="stage-queen-slot anim-pop">
-            ${renderAvatar(qA, '', 'ring-top')}
-            <span class="name-pill">${qA.name}</span>
-          </div>
-          <div class="stage-queen-slot anim-pop">
-            ${renderAvatar(qB, '', 'ring-btm')}
-            <span class="name-pill">${qB.name}</span>
-          </div>
-        </div>
-
-        <div class="clean-decision-panel anim-pop">
-          <strong>Who Wins the Lip Sync? (<span id="lsSecondsLeft">7</span>s)</strong>
-          <div class="ls-pick-row">
-            <button type="button" class="ls-choice-btn active" data-ls-win="${qA.id}">${qA.name}</button>
-            <button type="button" class="ls-choice-btn" data-ls-win="${qB.id}">${qB.name}</button>
-          </div>
-          ${
-            state.config.doubleTwists
-              ? `<div class="twist-checks">
-                  <label class="twist-check-item"><input type="checkbox" id="chkDoubleSave" /> Double Shantay (Save Both)</label>
-                  <label class="twist-check-item"><input type="checkbox" id="chkDoubleElim" /> Double Sashay (Eliminate Both)</label>
-                </div>`
-              : ''
-          }
-          <div class="center-cta">
-            <button class="btn pink" id="btnConfirmLipSync">Confirm Lip Sync</button>
-          </div>
-        </div>
-      `;
-
-      container.querySelectorAll('[data-ls-win]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          selectedLsWinnerId = btn.dataset.lsWin;
-          container.querySelectorAll('[data-ls-win]').forEach((b) => {
-            b.classList.toggle('active', b.dataset.lsWin === selectedLsWinnerId);
+      renderInteractiveLipSync({
+        container,
+        songTitle: song.title,
+        queenA: qA,
+        queenB: qB,
+        onResolve: ({ winnerId, doubleShantay, doubleSashay }) => {
+          const res = resolveLipSyncOutcome(qA, qB, {
+            winnerId,
+            doubleSave: doubleShantay,
+            doubleElim: doubleSashay,
+            song
           });
-        });
-      });
-
-      let remaining = 7;
-      const timerFill = document.getElementById('lsTimerFill');
-      const secLabel = document.getElementById('lsSecondsLeft');
-      if (secLabel) secLabel.textContent = String(remaining);
-      if (timerFill) timerFill.style.width = '100%';
-
-      lipSyncIntervalId = setInterval(() => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          remaining = 0;
-          clearLipSyncTimer();
+          applyLipSyncResult(step, qA, qB, res);
+          renderStageStep();
         }
-        if (secLabel) secLabel.textContent = String(remaining);
-        if (timerFill) timerFill.style.width = `${(remaining / 7) * 100}%`;
-      }, 1000);
-
-      const chkSave = document.getElementById('chkDoubleSave');
-      const chkElim = document.getElementById('chkDoubleElim');
-      if (chkSave && chkElim) {
-        chkSave.addEventListener('change', () => {
-          if (chkSave.checked) chkElim.checked = false;
-        });
-        chkElim.addEventListener('change', () => {
-          if (chkElim.checked) chkSave.checked = false;
-        });
-      }
-
-      document.getElementById('btnConfirmLipSync').addEventListener('click', () => {
-        clearLipSyncTimer();
-        const dSave = chkSave ? chkSave.checked : false;
-        const dElim = chkElim ? chkElim.checked : false;
-        const res = resolveLipSyncOutcome(qA, qB, { winnerId: selectedLsWinnerId, doubleSave: dSave, doubleElim: dElim, song });
-        applyLipSyncResult(step, qA, qB, res);
-        renderStageStep();
       });
       return;
     }
@@ -925,16 +847,16 @@ function renderStageStep() {
 
     container.innerHTML = `
       ${renderChallengeBanner(step.episode, step.challenge.name, `${step.lsModeLabel} · "${song.title}"`)}
-      <div class="stage-queens-row">
+      <div class="stage-queens-row outcome-stage">
         ${step.lsWinner
           ? `<div class="stage-queen-slot anim-pop">
-              ${renderAvatar(step.lsWinner, 'large', 'ring-top anim-pulse')}
+              ${renderAvatar(step.lsWinner, 'large', 'ring-top queen-orb is-win')}
               <span class="name-pill">Shantay: ${step.lsWinner.name}</span>
             </div>`
           : ''}
         ${(step.lsEliminated || []).map(
           (el) => `<div class="stage-queen-slot anim-pop">
-            ${renderAvatar(el, 'large', 'ring-btm anim-btm')}
+            ${renderAvatar(el, 'large', 'ring-btm queen-orb is-elim is-sashay')}
             <span class="name-pill">Sashay Away: ${el.name}</span>
           </div>`
         ).join('')}
@@ -1022,7 +944,7 @@ function renderFinalSummary(container) {
     <div class="stage-queens-row">
       ${champion
         ? `<div class="stage-queen-slot anim-pop">
-            ${renderAvatar(champion, 'large', 'ring-win anim-pulse')}
+            ${renderAvatar(champion, 'large', 'ring-win queen-orb is-win')}
             <span class="name-pill" style="font-size:1.1rem;">${champion.name}</span>
             <span class="pts-pill">${champion.points || 0} pts</span>
           </div>`
@@ -1074,7 +996,7 @@ function renderTrackRecord() {
         const miniBadge = hasMini ? `<span class="mini-sub-tag">MINI-WIN</span>` : '';
         cells.push(`<td class="${cls}">${raw}${miniBadge}</td>`);
       }
-      return `<tr>
+      return `<tr class="tr-row" data-queen-id="${q.id}">
         <td class="queen-col">${q.name}</td>
         <td>${q.franchise || ''}</td>
         ${cells.join('')}
@@ -1083,7 +1005,9 @@ function renderTrackRecord() {
     })
     .join('');
 
-  table.innerHTML = `<thead>${thead}</thead><tbody>${tbody}</tbody>`;
+  flipReorderRows(table, () => {
+    table.innerHTML = `<thead>${thead}</thead><tbody>${tbody}</tbody>`;
+  });
 }
 
 /* ---------------- EVENTS & INIT ---------------- */

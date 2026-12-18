@@ -61,6 +61,7 @@ let catalog = [];
 let presets = [];
 let editingSeasonQueenId = null;
 let lipSyncIntervalId = null;
+let eliminationCounter = 0;
 
 let state = {
   mode: 'gauntlet',
@@ -395,8 +396,10 @@ function addQueenToCast(id) {
     points: 0,
     morale: 0,
     history: [],
+    challengeNames: [],
     miniWins: [],
-    eliminated: false
+    eliminated: false,
+    eliminatedOrder: null
   });
   saveState();
   renderCastScreen();
@@ -446,6 +449,8 @@ function renderConfigScreen() {
 
 function buildEpisodePlan() {
   clearLipSyncTimer();
+  eliminationCounter = 0;
+
   state.config.seasonName = document.getElementById('cfgSeasonName').value.trim() || 'Werkroom Fantasy Season';
   const checkedJudge = document.querySelector('input[name="judgingMode"]:checked');
   state.config.judgingMode = checkedJudge ? checkedJudge.value : 'auto';
@@ -462,8 +467,10 @@ function buildEpisodePlan() {
     q.points = 0;
     q.morale = 0;
     q.history = [];
+    q.challengeNames = [];
     q.miniWins = [];
     q.eliminated = false;
+    q.eliminatedOrder = null;
     const base = q.seasonStats || q.stats || {};
     q.seasonStats = {};
     STAT_KEYS.forEach((k) => {
@@ -501,12 +508,20 @@ function buildEpisodePlan() {
     const epNum = idx + 1;
     const miniTitle = miniPool[idx] || null;
     steps.push({ type: 'intro', episode: epNum, challenge: ch, miniTitle, miniWinnerId: null, miniShown: false });
-    steps.push({ type: 'tops', episode: epNum, challenge: ch });
-    steps.push({ type: 'bottoms', episode: epNum, challenge: ch });
 
     if (manualOrHybrid) {
-      steps.push({ type: 'pick-winner', episode: epNum, challenge: ch, pickedWinnerId: null });
-      steps.push({ type: 'pick-bottoms', episode: epNum, challenge: ch, pickedBottomIds: [] });
+      steps.push({
+        type: 'judge-unified',
+        episode: epNum,
+        challenge: ch,
+        placements: null,
+        pickedWinnerId: null,
+        pickedBottomIds: [],
+        confirmed: false
+      });
+    } else {
+      steps.push({ type: 'tops', episode: epNum, challenge: ch });
+      steps.push({ type: 'bottoms', episode: epNum, challenge: ch });
     }
 
     steps.push({ type: 'outcome', episode: epNum, challenge: ch, evaluated: false });
@@ -515,10 +530,16 @@ function buildEpisodePlan() {
     }
   });
 
+  // Final de RuPaul con reto real (Finale Rumix / Verses & Choreography) + Lip Sync for the Crown
+  const finaleEp = selectedChallenges.length + 1;
+  const finaleChallenge = { name: 'Finale Rumix & Choreography', weights: { dance: 0.4, singing: 0.35, lipsync: 0.25 } };
+  steps.push({ type: 'finale-challenge', episode: finaleEp, challenge: finaleChallenge, evaluated: false });
+  steps.push({ type: 'finale-lipsync', episode: finaleEp, challenge: finaleChallenge, evaluated: false });
+
   if (state.config.finaleType === 'gauntlet') {
-    steps.push({ type: 'gauntlet-finale', episode: selectedChallenges.length + 1, simulated: false });
+    steps.push({ type: 'gauntlet-finale', episode: finaleEp, simulated: false });
   } else {
-    steps.push({ type: 'standard-finale', episode: selectedChallenges.length + 1, simulated: false });
+    steps.push({ type: 'standard-finale', episode: finaleEp, simulated: false });
   }
 
   state.steps = steps;
@@ -526,6 +547,21 @@ function buildEpisodePlan() {
   state.finished = false;
   saveState();
   showScreen('stage');
+}
+
+function getBottomChoicesMin3(activeQueens, placements, winnerId) {
+  const candidates = activeQueens.filter((q) => q.id !== winnerId);
+  const preferred = candidates.filter((q) => placements[q.id] === 'BTM' || placements[q.id] === 'LOW');
+  const rest = [...candidates]
+    .filter((q) => !preferred.some((p) => p.id === q.id))
+    .sort((a, b) => (a.points || 0) - (b.points || 0));
+
+  const combined = [...preferred];
+  for (const q of rest) {
+    if (combined.length >= Math.min(3, candidates.length)) break;
+    combined.push(q);
+  }
+  return combined;
 }
 
 /* ---------------- SUSPENSE STAGE RENDERER ---------------- */
@@ -599,7 +635,113 @@ function renderStageStep() {
     return;
   }
 
-  // 2. TOPS / BOTTOMS REVEAL
+  // 1B. UNIFIED MANUAL/HYBRID TOPS & BOTTOMS (1 SOLA PANTALLA + SALIDA DE SAFE + MIN 3 BTM)
+  if (step.type === 'judge-unified') {
+    if (!step.placements) {
+      step.placements = evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
+    }
+    const topCandidates = activeQueens.filter((q) => step.placements[q.id] === 'WIN' || step.placements[q.id] === 'HIGH');
+    const topChoices = topCandidates.length > 0 ? topCandidates : activeQueens;
+    if (!step.pickedWinnerId && topChoices[0]) step.pickedWinnerId = topChoices[0].id;
+
+    const btmChoices = getBottomChoicesMin3(activeQueens, step.placements, step.pickedWinnerId);
+    if (!Array.isArray(step.pickedBottomIds) || step.pickedBottomIds.length < 2) {
+      step.pickedBottomIds = btmChoices.slice(0, Math.min(2, btmChoices.length)).map((q) => q.id);
+    }
+
+    const safeQueens = activeQueens.filter(
+      (q) => !topChoices.some((t) => t.id === q.id) && !btmChoices.some((b) => b.id === q.id)
+    );
+
+    const paintUnified = (leavingSafe = false) => {
+      container.innerHTML = `
+        ${renderChallengeBanner(step.episode, step.challenge.name, 'Elegí Ganadora (Top) y Bottoms (mín. 3 opciones)')}
+        <div class="stage-queens-row">
+          ${topChoices
+            .map((q) => {
+              const isWin = step.pickedWinnerId === q.id;
+              return `<button type="button" class="pick-circle-btn anim-pop ${isWin ? 'selected-win' : ''}" data-pick-win="${q.id}">
+                ${renderAvatar(q, 'large', isWin ? 'ring-win' : 'ring-top')}
+                <span class="name-pill">${q.name}</span>
+                <span class="pick-status-tag">${isWin ? 'WINNER (+4)' : 'TOP'}</span>
+              </button>`;
+            })
+            .join('')}
+        </div>
+        <div class="stage-queens-row" style="margin-top:0.75rem;">
+          ${btmChoices
+            .map((q) => {
+              const idx = step.pickedBottomIds.indexOf(q.id);
+              const isBtm = idx !== -1;
+              return `<button type="button" class="pick-circle-btn anim-pop ${isBtm ? 'selected-btm' : ''}" data-pick-btm="${q.id}">
+                ${renderAvatar(q, 'large', isBtm ? 'ring-btm' : '')}
+                <span class="name-pill">${q.name}</span>
+                <span class="pick-status-tag">${isBtm ? `BOTTOM #${idx + 1}` : 'CANDIDATE'}</span>
+              </button>`;
+            })
+            .join('')}
+        </div>
+        ${
+          safeQueens.length
+            ? `<div class="stage-queens-row" style="margin-top:0.5rem;">
+                ${safeQueens
+                  .map(
+                    (q) => `<div class="stage-queen-slot ${leavingSafe ? 'safe-exit-slot' : ''}">
+                      ${renderAvatar(q, 'small', 'queen-orb')}
+                      <span class="name-pill">SAFE: ${q.name}</span>
+                    </div>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+        <button class="btn-broadcast-next" id="btnConfirmUnified" style="margin-top:1rem;">Confirmar Resultados &rarr;</button>
+      `;
+
+      container.querySelectorAll('[data-pick-win]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          step.pickedWinnerId = btn.dataset.pickWin;
+          step.pickedBottomIds = step.pickedBottomIds.filter((id) => id !== step.pickedWinnerId);
+          saveState();
+          paintUnified(false);
+        });
+      });
+
+      container.querySelectorAll('[data-pick-btm]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.pickBtm;
+          if (step.pickedBottomIds.includes(id)) {
+            if (step.pickedBottomIds.length > 1) step.pickedBottomIds = step.pickedBottomIds.filter((x) => x !== id);
+          } else {
+            if (step.pickedBottomIds.length >= 2) step.pickedBottomIds.shift();
+            step.pickedBottomIds.push(id);
+          }
+          saveState();
+          paintUnified(false);
+        });
+      });
+
+      document.getElementById('btnConfirmUnified').addEventListener('click', () => {
+        const outcomeStep = state.steps.slice(state.stepIndex + 1).find((s) => s.type === 'outcome');
+        if (outcomeStep) {
+          outcomeStep.manualWinnerId = step.pickedWinnerId;
+          outcomeStep.manualBottomIds = [...step.pickedBottomIds];
+        }
+        paintUnified(true);
+        setTimeout(() => {
+          step.confirmed = true;
+          saveState();
+          state.stepIndex++;
+          renderStageStep();
+        }, 520);
+      });
+    };
+
+    paintUnified(false);
+    return;
+  }
+
+  // 2. TOPS / BOTTOMS REVEAL (MODO AUTO)
   if (step.type === 'tops' || step.type === 'bottoms') {
     if (!step.placements) {
       step.placements = evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
@@ -632,126 +774,10 @@ function renderStageStep() {
     return;
   }
 
-  // 3. PICK CHALLENGE WINNER BY CLICKING TOP CIRCLES
-  if (step.type === 'pick-winner') {
-    const topsStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.placements);
-    const placements = topsStep ? topsStep.placements : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
-    const topCandidates = activeQueens.filter((q) => placements[q.id] === 'WIN' || placements[q.id] === 'HIGH');
-    const choices = topCandidates.length > 0 ? topCandidates : activeQueens;
-
-    if (!step.pickedWinnerId && choices[0]) {
-      step.pickedWinnerId = choices[0].id;
-    }
-
-    const renderWinnerCircles = () => {
-      container.innerHTML = `
-        ${renderChallengeBanner(step.episode, step.challenge.name, 'Step 1/2: Click a Top Queen to Crown Winner')}
-        <div class="stage-queens-row">
-          ${choices
-            .map((q) => {
-              const isSel = step.pickedWinnerId === q.id;
-              return `
-              <button type="button" class="pick-circle-btn anim-pop ${isSel ? 'selected-win' : ''}" data-pick-win="${q.id}">
-                ${renderAvatar(q, 'large', isSel ? 'ring-win' : 'ring-top')}
-                <span class="name-pill">${q.name}</span>
-                <span class="pick-status-tag">${isSel ? 'WINNER (+4)' : 'TOP'}</span>
-              </button>`;
-            })
-            .join('')}
-        </div>
-        <button class="btn gold large anim-pop" id="btnConfirmWinnerPick">Next: Choose Bottom Queens &rarr;</button>
-      `;
-
-      container.querySelectorAll('[data-pick-win]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          step.pickedWinnerId = btn.dataset.pickWin;
-          saveState();
-          renderWinnerCircles();
-        });
-      });
-
-      document.getElementById('btnConfirmWinnerPick').addEventListener('click', () => {
-        saveState();
-        state.stepIndex++;
-        renderStageStep();
-      });
-    };
-
-    renderWinnerCircles();
-    return;
-  }
-
-  // 4. PICK BOTTOM QUEENS BY CLICKING CIRCLES
-  if (step.type === 'pick-bottoms') {
-    const winnerStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.pickedWinnerId);
-    const winnerId = winnerStep ? winnerStep.pickedWinnerId : null;
-
-    const topsStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.placements);
-    const placements = topsStep ? topsStep.placements : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
-
-    const pool = activeQueens.filter((q) => q.id !== winnerId && (placements[q.id] === 'BTM' || placements[q.id] === 'LOW'));
-    const choices = pool.length >= 2 ? pool : activeQueens.filter((q) => q.id !== winnerId);
-
-    if (!Array.isArray(step.pickedBottomIds) || step.pickedBottomIds.length === 0) {
-      step.pickedBottomIds = choices.slice(0, 2).map((q) => q.id);
-    }
-
-    const renderBottomCircles = () => {
-      container.innerHTML = `
-        ${renderChallengeBanner(step.episode, step.challenge.name, 'Step 2/2: Click 2 Queens for the Bottom')}
-        <div class="stage-queens-row">
-          ${choices
-            .map((q) => {
-              const idx = step.pickedBottomIds.indexOf(q.id);
-              const isSel = idx !== -1;
-              return `
-              <button type="button" class="pick-circle-btn anim-pop ${isSel ? 'selected-btm' : ''}" data-pick-btm="${q.id}">
-                ${renderAvatar(q, 'large', isSel ? 'ring-btm' : '')}
-                <span class="name-pill">${q.name}</span>
-                <span class="pick-status-tag">${isSel ? `BOTTOM #${idx + 1}` : 'CANDIDATE'}</span>
-              </button>`;
-            })
-            .join('')}
-        </div>
-        <button class="btn gold large anim-pop" id="btnConfirmBottomsPick">Apply Episode Results &rarr;</button>
-      `;
-
-      container.querySelectorAll('[data-pick-btm]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const clickedId = btn.dataset.pickBtm;
-          if (step.pickedBottomIds.includes(clickedId)) {
-            if (step.pickedBottomIds.length > 1) {
-              step.pickedBottomIds = step.pickedBottomIds.filter((id) => id !== clickedId);
-            }
-          } else {
-            if (step.pickedBottomIds.length >= 2) step.pickedBottomIds.shift();
-            step.pickedBottomIds.push(clickedId);
-          }
-          saveState();
-          renderBottomCircles();
-        });
-      });
-
-      document.getElementById('btnConfirmBottomsPick').addEventListener('click', () => {
-        const outcomeStep = state.steps.slice(state.stepIndex + 1).find((s) => s.type === 'outcome');
-        if (outcomeStep) {
-          outcomeStep.manualWinnerId = winnerId;
-          outcomeStep.manualBottomIds = [...step.pickedBottomIds];
-        }
-        saveState();
-        state.stepIndex++;
-        renderStageStep();
-      });
-    };
-
-    renderBottomCircles();
-    return;
-  }
-
   // 5. CHALLENGE WINNER OUTCOME
   if (step.type === 'outcome') {
-    const topsStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.placements);
-    const placements = topsStep ? { ...topsStep.placements } : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
+    const prevStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.placements);
+    const placements = prevStep ? { ...prevStep.placements } : evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
 
     if (!step.evaluated) {
       if (step.manualWinnerId) {
@@ -789,7 +815,7 @@ function renderStageStep() {
     return;
   }
 
-  // 6. LIP SYNC FOR YOUR LIFE (SIN SILUETAS, TOCANDO EL REDONDEL + SALIDA B&N)
+  // 6. LIP SYNC FOR YOUR LIFE
   if (step.type === 'lipsync') {
     const outcomeStep = [...state.steps.slice(0, state.stepIndex)].reverse().find((s) => s.type === 'outcome');
     if (!step.lsPairIds) {
@@ -871,6 +897,77 @@ function renderStageStep() {
     return;
   }
 
+  // 6B. FINALE CHALLENGE (RETO FINAL PUNTUABLE)
+  if (step.type === 'finale-challenge') {
+    if (!step.evaluated) {
+      const placements = evaluateChallengePlacements(activeQueens, step.challenge, state.config.morale);
+      finalizeOutcomeStep(step, activeQueens, placements);
+    }
+    const ranked = [...activeQueens].sort((a, b) => (b.points || 0) - (a.points || 0));
+    container.innerHTML = `
+      ${renderChallengeBanner(step.episode, step.challenge.name, 'Final Challenge · Rumix & Choreography')}
+      <div class="stage-queens-row">
+        ${ranked
+          .map(
+            (q, i) => `<div class="stage-queen-slot anim-pop" style="animation-delay:${i * 90}ms;">
+              ${renderAvatar(q, 'large', i === 0 ? 'ring-win queen-orb is-win' : 'ring-top queen-orb is-revealed')}
+              <span class="name-pill">#${i + 1} ${q.name}</span>
+              <span class="pts-pill">${q.points || 0} pts</span>
+            </div>`
+          )
+          .join('')}
+      </div>
+      <button class="btn-broadcast-next" id="btnNextStep">Lip Sync for the Crown &rarr;</button>
+    `;
+    document.getElementById('btnNextStep').addEventListener('click', () => {
+      state.stepIndex++;
+      saveState();
+      renderStageStep();
+    });
+    return;
+  }
+
+  // 6C. FINALE LIP SYNC FOR THE CROWN
+  if (step.type === 'finale-lipsync') {
+    const finalists = [...activeQueens].sort((a, b) => (b.points || 0) - (a.points || 0));
+    const qA = finalists[0];
+    const qB = finalists[1] || finalists[0];
+    const song = step.lsSong || pickRandomLipSyncSong();
+    step.lsSong = song;
+
+    if (!step.evaluated && (state.config.judgingMode === 'manual' || state.config.judgingMode === 'hybrid') && qA && qB && qA.id !== qB.id) {
+      renderInteractiveLipSync({
+        container,
+        songTitle: `FINALE: ${song.title}`,
+        queenA: qA,
+        queenB: qB,
+        onResolve: ({ winnerId }) => {
+          step.evaluated = true;
+          step.crownedId = winnerId;
+          const crownTarget = state.cast.find((q) => q.id === winnerId);
+          if (crownTarget) crownTarget.points = (crownTarget.points || 0) + 5;
+          saveState();
+          renderStageStep();
+        }
+      });
+      return;
+    }
+
+    if (!step.evaluated && qA && qB) {
+      const res = resolveLipSyncOutcome(qA, qB, { song });
+      step.evaluated = true;
+      step.crownedId = (res.winner && res.winner.id) || qA.id;
+      const crownTarget = state.cast.find((q) => q.id === step.crownedId);
+      if (crownTarget) crownTarget.points = (crownTarget.points || 0) + 5;
+      saveState();
+    }
+
+    state.stepIndex++;
+    saveState();
+    renderStageStep();
+    return;
+  }
+
   // 7. FINALE
   if (step.type === 'gauntlet-finale' || step.type === 'standard-finale') {
     if (!step.simulated) {
@@ -880,13 +977,21 @@ function renderStageStep() {
         simulateStaggeredFinale(contenders).forEach(({ queen, bonus, badge }) => {
           queen.points = (queen.points || 0) + bonus;
           queen.history.push(`${badge}(+${bonus})`);
-        });
-      } else {
-        const sorted = [...contenders].sort((a, b) => (b.points || 0) - (a.points || 0));
-        sorted.forEach((q, idx) => {
-          q.history.push(idx === 0 ? 'WINNER' : 'RUNNER-UP');
+          queen.challengeNames.push('Finale Gauntlet');
         });
       }
+      const lipStep = [...state.steps].reverse().find((s) => s.type === 'finale-lipsync' && s.crownedId);
+      const sorted = [...contenders].sort((a, b) => {
+        if (lipStep) {
+          if (a.id === lipStep.crownedId) return -1;
+          if (b.id === lipStep.crownedId) return 1;
+        }
+        return (b.points || 0) - (a.points || 0);
+      });
+      sorted.forEach((q, idx) => {
+        q.history.push(idx === 0 ? 'WINNER' : 'RUNNER-UP');
+        q.challengeNames.push('Finale');
+      });
       state.finished = true;
       saveState();
     }
@@ -897,6 +1002,7 @@ function renderStageStep() {
 function finalizeOutcomeStep(step, activeQueens, placements) {
   step.evaluated = true;
   step.placements = placements;
+  const chName = (step.challenge && step.challenge.name) || `Ep ${step.episode}`;
   activeQueens.forEach((q) => {
     const code = placements[q.id] || 'SAFE';
     const pts = POINT_MAP[code] ?? 2;
@@ -906,6 +1012,7 @@ function finalizeOutcomeStep(step, activeQueens, placements) {
       else if (code === 'BTM') q.morale = Math.max(-3, (q.morale || 0) - 1);
     }
     q.history.push(`${code}(+${pts})`);
+    q.challengeNames.push(chName);
   });
   saveState();
 }
@@ -925,6 +1032,8 @@ function applyLipSyncResult(step, qA, qB, res) {
     const target = state.cast.find((q) => q.id === elimQueen.id);
     if (target) {
       target.eliminated = true;
+      eliminationCounter += 1;
+      target.eliminatedOrder = eliminationCounter;
       if (target.history.length > 0) {
         target.history[target.history.length - 1] = 'ELIM(+0)';
       } else {
@@ -936,7 +1045,14 @@ function applyLipSyncResult(step, qA, qB, res) {
 }
 
 function renderFinalSummary(container) {
-  const ranked = [...state.cast].sort((a, b) => (b.points || 0) - (a.points || 0));
+  const lipStep = [...state.steps].reverse().find((s) => s.type === 'finale-lipsync' && s.crownedId);
+  const ranked = [...state.cast].sort((a, b) => {
+    if (lipStep) {
+      if (a.id === lipStep.crownedId) return -1;
+      if (b.id === lipStep.crownedId) return 1;
+    }
+    return (b.points || 0) - (a.points || 0);
+  });
   const champion = ranked[0];
 
   container.innerHTML = `
@@ -969,11 +1085,24 @@ function renderTrackRecord() {
 
   const table = document.getElementById('wikiTrackTable');
   const epCount = Math.max(0, ...(state.cast.map((q) => (q.history ? q.history.length : 0))));
-  const sorted = [...state.cast].sort((a, b) => (b.points || 0) - (a.points || 0));
 
-  let thead = '<tr><th>Queen</th><th>Franchise</th>';
+  const sorted = [...state.cast].sort((a, b) => {
+    const aOut = a.eliminated ? (a.eliminatedOrder ?? 0) : 999999;
+    const bOut = b.eliminated ? (b.eliminatedOrder ?? 0) : 999999;
+    if (bOut !== aOut) return bOut - aOut;
+    return (b.points || 0) - (a.points || 0);
+  });
+
+  const challengeTitles = [];
+  for (let i = 0; i < epCount; i++) {
+    const found = state.cast.find((q) => q.challengeNames && q.challengeNames[i]);
+    challengeTitles.push(found ? found.challengeNames[i] : `Challenge ${i + 1}`);
+  }
+
+  let thead = '<tr><th rowspan="2">Queen</th><th rowspan="2">Franchise</th>';
   for (let i = 1; i <= epCount; i++) thead += `<th>Ep ${i}</th>`;
-  thead += '<th>Total Pts</th></tr>';
+  thead += '<th rowspan="2">Total Pts</th></tr>';
+  thead += `<tr class="wiki-subhead">${challengeTitles.map((t) => `<th>${t}</th>`).join('')}</tr>`;
 
   const tbody = sorted
     .map((q) => {
@@ -993,7 +1122,7 @@ function renderTrackRecord() {
         else if (code === 'RUNNER-UP') cls = 'cell-RUNNER';
 
         const hasMini = miniSet.has(i + 1);
-        const miniBadge = hasMini ? `<span class="mini-sub-tag">MINI-WIN</span>` : '';
+        const miniBadge = hasMini ? `<span class="tr-flag">MINI-WIN</span>` : '';
         cells.push(`<td class="${cls}">${raw}${miniBadge}</td>`);
       }
       return `<tr class="tr-row" data-queen-id="${q.id}">
@@ -1166,7 +1295,7 @@ function bindEvents() {
           mw.miniWins = mw.miniWins || [];
           mw.miniWins.push(step.episode);
         }
-      } else if (step.type === 'outcome' && !step.evaluated) {
+      } else if ((step.type === 'outcome' || step.type === 'finale-challenge') && !step.evaluated) {
         const placements = evaluateChallengePlacements(active, step.challenge, state.config.morale);
         finalizeOutcomeStep(step, active, placements);
       } else if (step.type === 'lipsync' && !step.evaluated && ELIMINATION_MODES.has(state.mode) && active.length > 3) {
@@ -1178,6 +1307,11 @@ function bindEvents() {
           const res = resolveLipSyncOutcome(qA, qB, { song: step.lsSong });
           applyLipSyncResult(step, qA, qB, res);
         }
+      } else if (step.type === 'finale-lipsync' && !step.evaluated && active.length >= 2) {
+        const ranked = [...active].sort((a, b) => (b.points || 0) - (a.points || 0));
+        const res = resolveLipSyncOutcome(ranked[0], ranked[1], { song: step.lsSong || pickRandomLipSyncSong() });
+        step.evaluated = true;
+        step.crownedId = (res.winner && res.winner.id) || ranked[0].id;
       }
       state.stepIndex++;
     }
@@ -1186,6 +1320,12 @@ function bindEvents() {
       simulateStaggeredFinale(contenders).forEach(({ queen, bonus, badge }) => {
         queen.points = (queen.points || 0) + bonus;
         queen.history.push(`${badge}(+${bonus})`);
+        queen.challengeNames.push('Finale Gauntlet');
+      });
+      const ranked = [...contenders].sort((a, b) => (b.points || 0) - (a.points || 0));
+      ranked.forEach((q, idx) => {
+        q.history.push(idx === 0 ? 'WINNER' : 'RUNNER-UP');
+        q.challengeNames.push('Finale');
       });
       state.finished = true;
     }
@@ -1216,6 +1356,7 @@ async function init() {
     try {
       const parsed = JSON.parse(savedState);
       state = { ...state, ...parsed, config: { ...state.config, ...(parsed.config || {}) } };
+      eliminationCounter = state.cast.reduce((max, q) => Math.max(max, q.eliminatedOrder || 0), 0);
     } catch (_) {}
   }
   bindEvents();

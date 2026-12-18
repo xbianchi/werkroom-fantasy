@@ -100,7 +100,7 @@ export function renderInteractiveLipSync({ container, songTitle, queenA, queenB,
     <div class="lipsync-twists">
       <label><input type="checkbox" data-twist="shantay" /> Double Shantay</label>
       <label><input type="checkbox" data-twist="sashay" /> Double Sashay</label>
-      <button type="button" class="btn-primary" data-confirm-ls>Confirmar</button>
+      <button type="button" class="btn-broadcast-next" data-confirm-ls>Confirmar</button>
     </div>
   `;
 
@@ -151,33 +151,44 @@ export function renderInteractiveLipSync({ container, songTitle, queenA, queenB,
 }
 
 export function renderMiniChallengeScreen({ container, episode, challengeName, contenders, winner, onNext }) {
+  const others = (contenders || []).filter((q) => q.id !== winner.id);
+
   container.innerHTML = `
-    <div class="mini-stage">
+    <div class="mini-stage mini-stage-v2">
       <div class="badge">EPISODIO ${episode} · MINI CHALLENGE</div>
-      <h2>${challengeName}</h2>
-      <div class="outcome-stage" data-mini-orbs></div>
-      <div class="mini-suspense" data-suspense>Calculando veredicto del jurado...</div>
-      <button type="button" class="btn-primary" data-next hidden>Siguiente → Main Challenge</button>
+      <h2 class="stage-main-title">${challengeName}</h2>
+
+      <div class="mini-winner-spotlight" data-spotlight hidden>
+        <span class="mini-winner-crown">★ Ganadora del Mini Challenge ★</span>
+        <div class="queen-orb is-win" style="width:124px;height:124px;background-image:url('${winner.image}');background-size:cover;background-position:center;"></div>
+        <strong style="font-size:1.3rem;">${winner.name}</strong>
+      </div>
+
+      <div class="mini-suspense" data-suspense>Redoble... deliberando el jurado</div>
+      <div class="mini-contenders-dim" data-others></div>
+      <button type="button" class="btn-broadcast-next" data-next hidden>Siguiente → Main Challenge</button>
     </div>
   `;
 
-  const orbsWrap = container.querySelector('[data-mini-orbs]');
-  contenders.forEach((q) => {
+  const othersWrap = container.querySelector('[data-others]');
+  others.forEach((q) => {
     const orb = document.createElement('div');
     orb.className = 'queen-orb';
     orb.dataset.qid = q.id;
-    orb.style.cssText = `width:96px;height:96px;background-image:url('${q.image}');background-size:cover;background-position:center;`;
-    orbsWrap.appendChild(orb);
+    orb.title = q.name;
+    orb.style.cssText = `width:72px;height:72px;background-image:url('${q.image}');background-size:cover;background-position:center;`;
+    othersWrap.appendChild(orb);
   });
-  applyStaggerReveal(orbsWrap, '.queen-orb', 70);
+  applyStaggerReveal(othersWrap, '.queen-orb', 50);
 
   setTimeout(() => {
     const suspense = container.querySelector('[data-suspense]');
-    suspense.classList.remove('mini-suspense');
-    suspense.innerHTML = `Ganadora del Mini Challenge: <strong>${winner.name}</strong>`;
-    orbsWrap.querySelector(`[data-qid="${winner.id}"]`)?.classList.add('is-win');
-    container.querySelector('[data-next]').hidden = false;
-  }, 1600);
+    if (suspense) suspense.hidden = true;
+    const spot = container.querySelector('[data-spotlight]');
+    if (spot) spot.hidden = false;
+    const nextBtn = container.querySelector('[data-next]');
+    if (nextBtn) nextBtn.hidden = false;
+  }, 1500);
 
   container.querySelector('[data-next]').addEventListener('click', onNext);
 }

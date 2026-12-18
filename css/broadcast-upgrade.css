@@ -301,3 +301,45 @@
   text-transform: uppercase;
   opacity: 0.92;
 }
+/* Hub agrupado en categorías reales */
+.hub-grouped-wrap {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 1120px;
+  margin: 1rem auto 0;
+}
+
+.hub-category-card {
+  background: rgba(18, 4, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  padding: 1rem 1.15rem;
+}
+
+.hub-category-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid rgba(255, 209, 59, 0.25);
+}
+
+.hub-category-title {
+  margin: 0;
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ring-gold);
+}
+
+.hub-category-count {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.85rem;
+}

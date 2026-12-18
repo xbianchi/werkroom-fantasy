@@ -1,15 +1,8 @@
 import { animateCounter, applyStaggerReveal } from './broadcast-fx.js';
 
-// 1) Inicio ordenado por categorías
 export const HUB_SECTIONS = [
-  {
-    title: 'Modos Especiales & Firma',
-    modes: ['special', 'points-gauntlet']
-  },
-  {
-    title: 'Clásicos & Puntos',
-    modes: ['regular', 'all-winners', 'hybrid']
-  },
+  { title: 'Modos Especiales & Firma', modes: ['special', 'points-gauntlet'] },
+  { title: 'Clásicos & Puntos', modes: ['regular', 'all-winners', 'hybrid'] },
   {
     title: 'Eliminación, Twists & Duelos',
     modes: ['legacy', 'assassin', 'golden-beaver', 'lalaparuza', 'teams', 'smackdown', 'rudemption', 'comedy', 'design']
@@ -24,27 +17,18 @@ export function renderHubSections(container, modeDefs, onSelectMode) {
     sectionEl.innerHTML = `<h3 class="hub-category-title">${sec.title}</h3><div class="hub-grid"></div>`;
     const grid = sectionEl.querySelector('.hub-grid');
 
-    sec.modes
-      .map((id) => modeDefs[id])
-      .filter(Boolean)
-      .forEach((m) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'mode-card';
-        card.innerHTML = `
-          <span class="mode-badge">${m.badge || 'MODE'}</span>
-          <strong>${m.name}</strong>
-          <p>${m.desc}</p>
-        `;
-        card.addEventListener('click', () => onSelectMode(m.id));
-        grid.appendChild(card);
-      });
-
+    sec.modes.map((id) => modeDefs[id]).filter(Boolean).forEach((m) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'mode-card';
+      card.innerHTML = `<span class="mode-badge">${m.badge || 'MODE'}</span><strong>${m.name}</strong><p>${m.desc}</p>`;
+      card.addEventListener('click', () => onSelectMode(m.id));
+      grid.appendChild(card);
+    });
     container.appendChild(sectionEl);
   });
 }
 
-// 2) Buscador de reinas: sin muro de botones, solo sugerencias al buscar/enfocar
 export function mountQueenAutocomplete({ inputEl, listEl, queens, onAdd }) {
   function renderSuggestions() {
     const q = inputEl.value.trim().toLowerCase();
@@ -66,11 +50,7 @@ export function mountQueenAutocomplete({ inputEl, listEl, queens, onAdd }) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cast-suggestion-item';
-      btn.innerHTML = `
-        <img src="${queen.image}" alt="${queen.name}" width="32" height="32" style="border-radius:50%;object-fit:cover;" />
-        <span>${queen.name}</span>
-        <small style="margin-left:auto;opacity:.7;">${queen.franchise}</small>
-      `;
+      btn.innerHTML = `<img src="${queen.image}" alt="${queen.name}" width="32" height="32" style="border-radius:50%;object-fit:cover;" /><span>${queen.name}</span><small style="margin-left:auto;opacity:.7;">${queen.franchise}</small>`;
       btn.addEventListener('click', () => {
         onAdd(queen);
         inputEl.value = '';
@@ -88,26 +68,13 @@ export function mountQueenAutocomplete({ inputEl, listEl, queens, onAdd }) {
   });
 }
 
-// 3) Control manual: full | hybrid | auto
 export function getControlConfig(controlMode) {
-  if (controlMode === 'full') {
-    return { pickTops: true, pickWinner: true, pickBottoms: true, pickLow: true, pickLipSync: true };
-  }
-  if (controlMode === 'hybrid') {
-    return { pickTops: false, pickWinner: true, pickBottoms: true, pickLow: false, pickLipSync: true };
-  }
+  if (controlMode === 'full') return { pickTops: true, pickWinner: true, pickBottoms: true, pickLow: true, pickLipSync: true };
+  if (controlMode === 'hybrid') return { pickTops: false, pickWinner: true, pickBottoms: true, pickLow: false, pickLipSync: true };
   return { pickTops: false, pickWinner: false, pickBottoms: false, pickLow: false, pickLipSync: false };
 }
 
-// 4, 5 & 6) Lip Sync táctil (sin siluetas tipo Sonic) + freeze-frame 350ms + B&W en salida
-export function renderInteractiveLipSync({
-  container,
-  songTitle,
-  queenA,
-  queenB,
-  onResolve,
-  durationMs = 7000
-}) {
+export function renderInteractiveLipSync({ container, songTitle, queenA, queenB, onResolve, durationMs = 7000 }) {
   let pickedId = null;
   let doubleShantay = false;
   let doubleSashay = false;
@@ -156,12 +123,8 @@ export function renderInteractiveLipSync({
     });
   });
 
-  container.querySelector('[data-twist="shantay"]').addEventListener('change', (e) => {
-    doubleShantay = e.target.checked;
-  });
-  container.querySelector('[data-twist="sashay"]').addEventListener('change', (e) => {
-    doubleSashay = e.target.checked;
-  });
+  container.querySelector('[data-twist="shantay"]').addEventListener('change', (e) => { doubleShantay = e.target.checked; });
+  container.querySelector('[data-twist="sashay"]').addEventListener('change', (e) => { doubleSashay = e.target.checked; });
 
   container.querySelector('[data-confirm-ls]').addEventListener('click', () => {
     clearInterval(cameraTimer);
@@ -173,17 +136,11 @@ export function renderInteractiveLipSync({
 
     container.querySelectorAll('[data-pick]').forEach((orb) => {
       const id = orb.dataset.pick;
-      if (!doubleShantay && (doubleSashay || id === loserId)) {
-        orb.classList.add('is-elim', 'is-sashay');
-      }
-      if (!doubleSashay && (doubleShantay || id === winnerId)) {
-        orb.classList.add('is-win');
-      }
+      if (!doubleShantay && (doubleSashay || id === loserId)) orb.classList.add('is-elim', 'is-sashay');
+      if (!doubleSashay && (doubleShantay || id === winnerId)) orb.classList.add('is-win');
     });
 
-    setTimeout(() => {
-      onResolve({ winnerId, loserId, doubleShantay, doubleSashay });
-    }, 350);
+    setTimeout(() => onResolve({ winnerId, loserId, doubleShantay, doubleSashay }), 350);
   });
 
   setTimeout(() => {
@@ -193,7 +150,6 @@ export function renderInteractiveLipSync({
   }, Math.min(durationMs, 3500));
 }
 
-// 7) Mini Challenge en pantalla propia con suspenso
 export function renderMiniChallengeScreen({ container, episode, challengeName, contenders, winner, onNext }) {
   container.innerHTML = `
     <div class="mini-stage">
@@ -219,8 +175,7 @@ export function renderMiniChallengeScreen({ container, episode, challengeName, c
     const suspense = container.querySelector('[data-suspense]');
     suspense.classList.remove('mini-suspense');
     suspense.innerHTML = `Ganadora del Mini Challenge: <strong>${winner.name}</strong>`;
-    const winOrb = orbsWrap.querySelector(`[data-qid="${winner.id}"]`);
-    winOrb?.classList.add('is-win');
+    orbsWrap.querySelector(`[data-qid="${winner.id}"]`)?.classList.add('is-win');
     container.querySelector('[data-next]').hidden = false;
   }, 1600);
 

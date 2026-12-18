@@ -11,7 +11,16 @@ import {
   simulateStaggeredFinale
 } from './engine.js';
 import { exportTrackRecordPng, buildTextSummary } from './export.js';
-
+import { buildSpecialModePlan } from './special-mode.js';
+import { flipReorderRows, transitionScreen } from './broadcast-fx.js';
+import {
+  renderHubSections,
+  mountQueenAutocomplete,
+  getControlConfig,
+  renderInteractiveLipSync,
+  renderMiniChallengeScreen,
+  animateCounter
+} from './ux-upgrades.js';
 const STORAGE_KEYS = {
   CATALOG: 'wf_queen_catalog_v6',
   STATE: 'wf_season_state_v6',
@@ -33,12 +42,14 @@ const MODE_LABELS = {
   rudemption: 'Rudemption Season',
   'comedy-circuit': 'Comedy & Improv Circuit',
   'design-ball': 'Design & Ball Extravaganza',
-  'survival-points': 'Points + Elimination Hybrid'
+ 'survival-points': 'Points + Elimination Hybrid',
+  special: 'Werkroom Gauntlet & Divisions'
 };
 
 const ELIMINATION_MODES = new Set([
   'regular',
   'legacy',
+  'special',
   'assassin',
   'beaver',
   'lalaparuza',
